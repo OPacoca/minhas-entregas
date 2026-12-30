@@ -66,7 +66,9 @@ export const soComplemento=t=>{t=t.trim();const m=t.match(/^complemento\b\s*:?\s
 
 /* Número do pacote na bag: "7", ou "7A" quando entrou depois de numerado */
 export const base=n=>parseInt(n)||0;
-export const porNumero=(a,b)=>base(a.num)-base(b.num)||String(a.num).localeCompare(String(b.num));
+export const porNumero=(a,b)=>base(a.num)-base(b.num)||String(a.num).localeCompare(String(b.num))||(a.sub||0)-(b.sub||0);
+/* "#2" ou, com vários pacotes na mesma casa, "#2¹", "#2²"... */
+export const etiqueta=i=>'#'+i.num+(i.sub?String(i.sub).replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]):'');
 /* encaixa os novos na fila já numerada, no ponto que menos desvia, sem mudar nenhum número */
 export function encaixar(fila,novos,dist){
   const l=[...fila];

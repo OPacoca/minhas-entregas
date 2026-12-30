@@ -288,3 +288,21 @@ dialog.cheia>*{max-width:560px;margin-left:auto;margin-right:auto}
 .etiquetas [aria-pressed=true] i{background:var(--verde);border-color:var(--verde);color:#fff}
 .etiquetas [aria-pressed=true] .rua{color:var(--apoio)}
 .fixo .dupla{max-width:524px;margin:auto}.fixo .dupla .bt{padding-left:8px;padding-right:8px}
+
+/* procurar pacote */
+.procura{position:sticky;top:68px;z-index:3;display:flex;gap:8px;margin:0 -18px 12px;padding:6px 18px 10px;background:var(--chao)}
+.procura label{position:relative;flex:1;display:flex;align-items:center}
+.procura label .ic{position:absolute;left:14px;color:var(--apoio)}
+.procura input{width:100%;height:56px;padding:5px 48px 0 46px;border:2px solid var(--placa);border-radius:12px;background:var(--papel);font-size:18px;font-weight:600;outline:0}
+.procura input::placeholder{color:#6d7c90;font-weight:500}
+.procura button{flex:none;border:0;display:grid;place-items:center}
+.procura .limpa{position:absolute;right:26px;top:12px;width:44px;height:44px;background:none;color:var(--apoio)}
+.procura .limpa:not(:last-child){right:90px}
+.procura .fale{width:56px;height:56px;border-radius:12px;background:var(--faixa);color:#1d1700}
+.procura .fale[aria-pressed=true]{background:var(--vermelho);color:#fff}
+.etiquetas small.pilha{color:var(--placa);font-weight:700;font-size:15px;margin-top:3px}
+
+.etq sup{font-size:.62em;line-height:1;vertical-align:.62em;margin-left:2px}
+.etq sup small{display:inline;font-size:.72em;color:inherit;font-weight:700;opacity:.75}
+.recado .mesma{list-style:none;margin:8px 0 2px;padding:0;display:grid;gap:6px}
+.recado .mesma b{display:inline-block;min-width:44px;font-size:18px}
