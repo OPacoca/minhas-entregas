@@ -54,7 +54,9 @@ export async function caminho(pontos){
     try{
       const f=(await chama('/openrouteservice/v2/directions/driving-car/geojson',{coordinates:p,radiuses:p.map(()=>-1)})).features[0];
       const s=f.properties.segments||[],l=f.geometry.coordinates,w=f.properties.way_points||[];
-      for(let k=0;k<p.length-1;k++){const t=l.slice(w[k],w[k+1]+1);trechos.push({km:(s[k]?.distance||0)/1000,seg:s[k]?.duration||0,pts:curto(t.length>1?t:[p[k],p[k+1]])})}
+      for(let k=0;k<p.length-1;k++){const t=l.slice(w[k],w[k+1]+1);trechos.push({km:(s[k]?.distance||0)/1000,seg:s[k]?.duration||0,pts:curto(t.length>1?t:[p[k],p[k+1]]),
+        /* curvas: [posição na linha, tipo, rua, saída da rotatória] */
+        curvas:t.length>1?(s[k]?.steps||[]).filter(c=>![6,11].includes(c.type)).map(c=>[c.way_points[0]-w[k],c.type,c.name&&c.name!=='-'?c.name:'',c.exit_number||0]):[]})}
     }catch(e){
       if(e.fatal)throw e;
       aprox=true;

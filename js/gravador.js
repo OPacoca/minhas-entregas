@@ -2,7 +2,7 @@
    O navegador para o GPS quando outro app fica na frente. Na volta, o trecho que faltou
    é completado pelo caminho mais provável entre os dois pontos e contado como estimado. */
 import{reta,caminho}from'./rotas.js';
-let vigia=null,fila=Promise.resolve(),pega=()=>null,mudou=()=>{};
+let vigia=null,fila=Promise.resolve(),pega=()=>null,mudou=()=>{},cru=()=>{};
 export const novaTrilha=()=>({km:0,est:0,pts:[],ult:null});
 
 async function ponto(at,t,prec){
@@ -21,9 +21,10 @@ async function ponto(at,t,prec){
   }else{g.km+=m/1000;g.pts.push(at)}
   g.ult={at,t};mudou(at);
 }
-const recebe=p=>{fila=fila.then(()=>ponto([+p.coords.longitude.toFixed(5),+p.coords.latitude.toFixed(5)],p.timestamp,p.coords.accuracy)).catch(()=>{});return fila};
+const recebe=p=>{try{cru({at:[p.coords.longitude,p.coords.latitude],rumo:p.coords.heading,vel:p.coords.speed,prec:p.coords.accuracy,t:p.timestamp})}catch(e){console.warn(e)}
+  fila=fila.then(()=>ponto([+p.coords.longitude.toFixed(5),+p.coords.latitude.toFixed(5)],p.timestamp,p.coords.accuracy)).catch(()=>{});return fila};
 const OP={enableHighAccuracy:true,maximumAge:0,timeout:20000};
-export function gravar(estado,aviso){pega=estado;mudou=aviso;parar();if(navigator.geolocation)vigia=navigator.geolocation.watchPosition(recebe,()=>{},OP)}
+export function gravar(estado,aviso,posicao=()=>{}){pega=estado;mudou=aviso;cru=posicao;parar();if(navigator.geolocation)vigia=navigator.geolocation.watchPosition(recebe,()=>{},OP)}
 export function parar(){if(vigia!==null)navigator.geolocation.clearWatch(vigia);vigia=null}
 /* posição na hora, para fechar o trecho ao entregar ou encerrar */
 export const agora=()=>new Promise(ok=>{if(!navigator.geolocation||!pega())return ok();navigator.geolocation.getCurrentPosition(p=>recebe(p).then(ok),()=>ok(),{...OP,timeout:6000,maximumAge:3000})});

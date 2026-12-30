@@ -1,6 +1,12 @@
 /* Mapa com a rota. Se o mapa não carregar, desenha um croqui do percurso. */
+import{reta}from'./rotas.js';
 const ESTILO='https://tiles.openfreemap.org/styles/liberty';
 let gl,mapa,marcas=[],pronto=false,ultimo,falhou=false,eu=null;
+/* câmera na entrega: 'longe' mostra o caminho, 'perto' segue a pessoa, 'livre' é quando ela mexeu no mapa */
+let modo='longe',chave=null,partida=null,rumo=0,mexeuEm=0,pos=null,avisa=()=>{};
+export const aoMudarModo=f=>avisa=f;
+export const modoAtual=()=>modo;
+function muda(m){if(m===modo)return;modo=m;avisa(m)}
 const caixa=()=>document.getElementById('mapa');
 const no=(c,h='')=>{const e=document.createElement('div');e.className=c;e.innerHTML=h;return e};
 const lar='<svg class="ic"><use href="#i-casa"/></svg>';
@@ -8,7 +14,7 @@ const COR={agora:'#1d4fd8',borda:'#0c2f78',depois:'#7f9fe6',depoisBorda:'#5b7bc4
 
 function limites(pts){return[[Math.min(...pts.map(c=>c[0])),Math.min(...pts.map(c=>c[1]))],[Math.max(...pts.map(c=>c[0])),Math.max(...pts.map(c=>c[1]))]]}
 /* no resumo mostra tudo; entregando, só o trecho até a próxima parada */
-const enquadra=d=>{const t=d.foco&&!caixa().classList.contains('grande')&&d.trechos.find(t=>t.fase==='agora');return limites(t?t.pts:[...d.trechos.flatMap(t=>t.pts),...d.pontos.map(p=>p.at)])};
+const enquadra=d=>{const t=d.foco&&!caixa().classList.contains('grande')&&d.trechos.find(t=>t.fase==='agora');return limites(t?[...t.pts,...(pos?[pos]:[]),d.foco]:[...d.trechos.flatMap(t=>t.pts),...d.pontos.map(p=>p.at)])};
 
 function croqui(d){
   const w=400,h=300,m=44,[[x0,y0],[x1,y1]]=limites([...d.trechos.flatMap(t=>t.pts),...d.pontos.map(p=>p.at)]),kx=Math.cos((y0+y1)*Math.PI/360);
@@ -63,12 +69,30 @@ function pinta(){
   marcas.forEach(m=>m.remove());
   eu=null;
   marcas=[...d.pontos].reverse().map(p=>{
-    const gota=p.tipo==='prox',e=p.tipo==='eu'?no('eu'):p.tipo==='casa'?no('lar',lar):no('',`<div class="pino ${p.tipo||''}"><span>${p.n}</span></div>`);
+    const gota=p.tipo==='prox',e=p.tipo==='eu'?no('eu',d.foco?'<svg viewBox="0 0 24 24"><path d="M12 2 20 21 12 16.5 4 21Z"/></svg>':''):p.tipo==='casa'?no('lar',lar):no('',`<div class="pino ${p.tipo||''}"><span>${p.n}</span></div>`);
     if(gota)e.style.zIndex=5;
-    const m=new gl.Marker({element:e,anchor:gota?'bottom':'center'}).setLngLat(p.at).addTo(mapa);if(p.tipo==='eu')eu=m;return m});
+    if(p.tipo==='eu'&&d.foco)e.classList.add('indo');
+    const m=new gl.Marker({element:e,anchor:gota?'bottom':'center',...(p.tipo==='eu'?{rotationAlignment:'map',pitchAlignment:'map',rotation:rumo}:{})}).setLngLat(p.at).addTo(mapa);if(p.tipo==='eu')eu=m;return m});
+  /* mesma entrega na tela: não tira a câmera de onde está. Entrega nova: mostra de longe */
+  if(d.foco){if(d.chave===chave&&modo!=='longe'){mapa.resize();return}if(d.chave!==chave){const primeira=chave===null;chave=d.chave;partida=pos;modo='longe';avisa(modo);return enquadrar(primeira?0:900)}}
+  else{chave=null;modo='longe'}
   enquadrar(0);
 }
-export function enquadrar(duration=400){if(!pronto||!ultimo)return;mapa.resize();mapa.fitBounds(enquadra(ultimo),{padding:{top:70,bottom:46,left:44,right:44},maxZoom:16.2,duration})}
+export function enquadrar(duration=400){if(!pronto||!ultimo)return;mapa.resize();mapa.fitBounds(enquadra(ultimo),{padding:{top:ultimo.foco?134:70,bottom:ultimo.foco?64:46,left:44,right:44},maxZoom:16.2,bearing:0,pitch:0,duration})}
+function deLado(d=900){const h=caixa().clientHeight;mapa.easeTo({center:pos,zoom:velo>14?16.3:17.4,bearing:rumo,pitch:45,offset:[0,h*.22],duration:d,easing:t=>t})}
+let velo=0;
+/* chega uma posição do GPS */
+export function seguir(p){
+  pos=p.at;if(p.rumo!==null&&p.rumo!==undefined)rumo=p.rumo;velo=p.vel||0;
+  if(ultimo){const e=ultimo.pontos.find(x=>x.tipo==='eu');if(e)e.at=pos}
+  if(!pronto||!ultimo?.foco)return;
+  eu?.setLngLat(pos).setRotation(rumo);
+  partida=partida||pos;
+  if(modo==='longe'&&reta(partida,pos)>.025)muda('perto');
+  if(modo==='livre'&&Date.now()-mexeuEm>12000&&(velo>2||reta(partida,pos)>.04))muda('perto');
+  if(modo==='perto')deLado();
+}
+export function trocaModo(){if(!pronto||!ultimo?.foco)return;partida=pos;if(modo==='perto'){muda('longe');enquadrar(700)}else if(pos){muda('perto');deLado(600)}}
 
 async function carregar(){
   gl=gl||await import('../vendor/maplibre-gl.mjs');
@@ -86,6 +110,7 @@ export async function mostrar(d){
     const alvo=no('');alvo.id='gl';caixa().prepend(alvo);
     mapa=new gl.Map({container:alvo,style:st,bounds:enquadra(d),fitBoundsOptions:{padding:44,maxZoom:16},attributionControl:false,dragRotate:false,pitchWithRotate:false});
     mapa.touchZoomRotate.disableRotation();
+    for(const ev of['dragstart','zoomstart'])mapa.on(ev,e=>{if(e.originalEvent&&ultimo?.foco){mexeuEm=Date.now();partida=pos;muda('livre')}});
     mapa.addControl(new gl.AttributionControl({compact:true}),'top-left');
     const desiste=()=>{if(pronto||falhou)return;falhou=true;try{mapa.remove()}catch{}mapa=null;alvo.remove();croqui(ultimo)};
     const relogio=setTimeout(desiste,15000);
@@ -106,6 +131,3 @@ export async function mapaDeEscolha(alvo,at,zoom){
   let mexeu=false;m.on('dragstart',()=>mexeu=true);
   return{mexeu:()=>mexeu,centro:()=>{const c=m.getCenter();return[c.lng,c.lat]},ir:c=>m.easeTo({center:c,zoom:17}),fim:()=>m.remove()};
 }
-
-/* ponto azul acompanhando o GPS */
-export function posicao(at){if(ultimo){const p=ultimo.pontos.find(p=>p.tipo==='eu');if(p)p.at=at}if(pronto&&eu)eu.setLngLat(at)}

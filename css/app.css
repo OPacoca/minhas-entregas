@@ -83,7 +83,8 @@ button{cursor:pointer}
 #mapa{position:relative;height:47vh;min-height:280px;background:#dde5ee}
 #mapa .maplibregl-map,#gl{position:absolute;inset:0;font-family:inherit}
 #croqui{position:absolute;inset:0;width:100%;height:100%}
-#pg-rota.guiando #mapa{height:32vh;min-height:210px}
+#pg-rota.guiando #mapa{height:46vh;min-height:280px}
+#pg-rota.guiando .painel{padding-bottom:110px}
 #pg-rota #mapa.grande,#pg-dia #mapa.grande{height:74vh}
 #pg-rota.semrota #mapa{display:none}
 .painel{position:relative;z-index:2;background:var(--chao);padding:18px 18px 28px}
@@ -321,3 +322,27 @@ dialog.cheia>*{max-width:560px;margin-left:auto;margin-right:auto}
 .refaz{display:flex;align-items:center;gap:8px;min-height:46px;padding:10px 16px 7px;border:1.5px solid var(--placa);border-radius:12px;background:var(--papel);color:var(--placa);font-weight:800;font-size:16px;white-space:nowrap}
 .refaz .ic{width:19px;height:19px;margin-top:-4px}
 dialog .passos .apoio{margin:-4px 0 10px}
+
+/* navegação */
+#curva{position:absolute;z-index:3;left:12px;right:70px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:12px;min-height:62px;padding:8px 14px;border-radius:12px;background:var(--verde);color:#fff;box-shadow:0 3px 12px #0c1a3355;line-height:1.15}
+#curva .ic{width:34px;height:34px;stroke-width:3}
+#curva b{font-size:27px;font-weight:800;white-space:nowrap;padding-top:4px;letter-spacing:-.02em}
+#curva div{min-width:0}#curva strong{display:block;font-size:17px}
+#curva span{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pg-rota.guiando .maplibregl-ctrl-top-left{top:86px}
+#modo-mapa{position:absolute;z-index:3;right:12px;bottom:30px;display:flex;align-items:center;gap:8px;height:46px;padding:4px 16px 0 14px;border:0;border-radius:23px;background:var(--papel);color:var(--asfalto);font-weight:800;font-size:15px;box-shadow:0 2px 8px #0c1a3340}
+#modo-mapa .ic{width:20px;height:20px;margin-top:-4px;color:var(--placa)}
+.eu.indo{width:44px;height:44px;border:0;background:none;box-shadow:none}
+.eu.indo svg{width:44px;height:44px;fill:#1f6bff;stroke:#fff;stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 2px 3px #0c1a3380)}
+.agir{display:grid;grid-template-columns:auto 1fr;gap:10px;max-width:524px;margin:auto}
+.agir .bt{min-height:60px}.agir .verdao{font-size:19px;line-height:1.1}
+.casa{background:var(--papel);border-radius:12px;padding:14px 14px 8px;margin-bottom:14px}
+.painel .casa h2{margin:0 0 6px}
+.casa ul{list-style:none;margin:0;padding:0}
+.casa li button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:6px 0;border:0;border-bottom:1px solid #e6ebf1;background:none;text-align:left;font-weight:600}
+.casa li i{flex:none;width:30px;height:30px;border:2px solid #9fadbf;border-radius:8px;display:grid;place-items:center;color:transparent}
+.casa li [aria-pressed=true] i{background:var(--verde);border-color:var(--verde);color:#fff}
+.casa li b{font-size:20px;font-weight:800;min-width:58px;padding-top:3px}
+.casa .apoio{padding:8px 0 4px;font-size:14px}
+.passos a.bt[style]{box-shadow:inset 0 0 0 2px var(--c);color:var(--c)}
+.linha-valor .link.app{grid-column:1/-1;padding:0 0 10px;min-height:36px;font-size:15px}
