@@ -1,0 +1,255 @@
+/* Delivery: corridas de grupo e de iFood. Um turno conta tempo e km desde que a pessoa começa a rodar;
+   cada corrida tem retirada e entrega, e a ordem se refaz a cada corrida nova.
+   turno: {data, inicio, veh, n, gps, corridas:[{id,n,cat,ret,ent,val,st:'ir|levar|feita',criada,pegou,em}], ordem:[k], trechos:{k:{km,seg,pts}}, fixa}
+   ponto (ret e ent): {txt, end, at, bairro, prec, aprox}; k = id+'r' (retirar) ou id+'e' (entregar) */
+import{reais,virgula,numero,iso,porExtenso,dia,tempo,hora,quilometros,soma,partes,separaComplemento}from'./contas.js';
+import*as R from'./rotas.js';
+import*as G from'./gravador.js';
+import{mostrar}from'./mapa.js';
+import{localizar}from'./lugares.js';
+import{ruasDe,procurarRua,procurarBairro,parecido}from'./ruas.js';
+import{entender,precoDe,acharPar,guardarPreco,mesmo,ordenar,tabelaReta}from'./corridas.js';
+
+const CAT={grupo:{n:'Grupo',cor:'#5a3a9c'},ifood:{n:'iFood',cor:'#c3161c'}};
+export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirFolha,perguntar,gps,porKm,comCidade,lugarNoMapa,Voz,pagina,ir,ligarGravador,apaga,painelNav,mascara}){
+  const T=()=>dados().turno,cfg=()=>dados().cfg;
+  const selo=c=>`<span class="empresa" style="--c:${CAT[c].cor}">${CAT[c].n}</span>`;
+  const corrida=k=>T()?.corridas.find(c=>c.id===k.slice(0,-1)),ehRet=k=>k.endsWith('r'),ponto=k=>corrida(k)?.[ehRet(k)?'ret':'ent'];
+  const abertas=()=>T().corridas.filter(c=>c.st!=='feita'),feitas=()=>T().corridas.filter(c=>c.st==='feita');
+  const nome=p=>p.txt+(p.end&&p.end!==p.txt?`, ${p.end}`:'');
+
+  /* ---------- achar o lugar: comércio guardado, bairro, rua ---------- */
+  async function achar(txt){
+    txt=txt.trim();if(!txt)return null;
+    const S=dados(),liso=txt.toLowerCase();
+    const loja=S.comercios.find(c=>c.nome.toLowerCase()===liso)||S.comercios.map(c=>({c,s:parecido(c.nome,txt)})).filter(x=>x.s>=.9).sort((a,b)=>b.s-a.s)[0]?.c;
+    if(loja)return{txt:loja.nome,end:loja.end,at:loja.at,bairro:loja.bairro,prec:'voce',loja:true};
+    const q=separaComplemento(txt),base=await ruasDe(cfg().city).catch(()=>null),p=partes(q.texto);
+    if(!p.n&&!/^(rua|r\.|av|avenida|travessa|estrada|rodovia|alameda|pra[cç]a|viela)\b/i.test(q.texto)){const b=procurarBairro(base,q.texto);if(b)return{txt,at:b.at,bairro:bonito(base,b.nome),prec:'bairro',aprox:true};
+      /* comércio ou bairro que só o mapa conhece: vale, mas pede para conferir */
+      if(cfg().key)try{R.usarChave(cfg().key);const g=await R.achar(`${q.texto}, ${cfg().city}`,base?.centro);if(g&&parecido(q.texto,g.achou.split(',')[0])>=.8&&(g.camada==='venue'||g.camada==='neighbourhood')){const v=g.camada==='venue';return{txt,comp:q.comp,at:g.at,achou:g.achou,bairro:v?bairroDe(base,{bairro:''},g):txt,prec:v?'lugar':'bairro',aprox:true}}}catch(e){console.warn(e)}
+      return{txt,at:null,bairro:''}}
+    let g=null;try{g=await localizar(q.texto,{cidade:cfg().city,perto:T()?.gps.ult?.at,temChave:!!cfg().key})}catch(e){console.warn(e)}
+    if(!g||g.cidade||!g.at)return{txt,at:null,bairro:bonito(base,procurarBairro(base,p.bairro)?.nome||'')};
+    return{txt:q.texto,comp:q.comp,at:g.at,achou:g.achou,prec:g.prec,aprox:!!g.soBairro||g.prec==='rua',duvida:g.duvida||'',bairro:bairroDe(base,p,g)};
+  }
+  /* entre "Sao Dimas" e "São Dimas", mostra o que tem acento */
+  const bonito=(base,n)=>{const l=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return base?.bairros.find(b=>l(b.nome)===l(n)&&/[^\x00-\x7f]/.test(b.nome))?.nome||n};
+  const par=(a,b)=>mesmo(a,b)?`dentro de ${b}`:`${a||'qualquer lugar'} e ${b}`;
+  /* bairro para o preço: o que foi falado, o da rua ou o mais perto do ponto */
+  function bairroDe(base,p,g){
+    const dito=p.bairro&&procurarBairro(base,p.bairro);if(dito)return bonito(base,dito.nome);if(!base)return p.bairro||'';
+    const r=procurarRua(base,g.achou?.split(',')[0]||p.rua||'',p.n,'').find(r=>r.bairro&&R.reta(r.at,g.at)<.4);if(r)return bonito(base,r.bairro);
+    const v=base.bairros.map(b=>({b,d:R.reta(b.at,g.at)})).sort((a,b)=>a.d-b.d)[0];return v?.d<1.2?bonito(base,v.b.nome):''}
+
+  /* ---------- ordem e caminho ---------- */
+  const chaves=c=>c.st==='ir'?[c.id+'r',c.id+'e']:c.st==='levar'?[c.id+'e']:[];
+  /* posição de agora: a do GPS que já está ligado, ou pede uma, sem travar a tela */
+  const onde=async()=>{const u=T()?.gps.ult;if(u&&Date.now()-u.t<45000)return u.at;return await Promise.race([gps(4000),new Promise(f=>setTimeout(()=>f(null),6000))])||u?.at};
+  let plano=0;
+  async function planejar(quieto){
+    const t=T(),meu=++plano;if(!t)return;
+    const antes=t.ordem[0],todas=abertas().flatMap(chaves);
+    const semPonto=new Set(abertas().filter(c=>c.st==='ir'&&!c.ret.at).flatMap(chaves));
+    todas.forEach(k=>{if(!ponto(k).at)semPonto.add(k)});
+    const boas=todas.filter(k=>!semPonto.has(k)),ruins=todas.filter(k=>semPonto.has(k));
+    t.trechos={};
+    try{
+      if(boas.length){
+        if(!quieto)espera('Vendo a melhor ordem');
+        const aqui=await onde();if(meu!==plano||T()!==t)return;
+        const ini=aqui||ponto(boas[0]).at,pts=[ini,...boas.map(k=>ponto(k).at)];
+        R.usarChave(cfg().key);
+        let D=null;if(boas.length>1&&cfg().key){D=await R.matriz(pts);if(meu!==plano)return}
+        if(t.fixa&&!boas.includes(t.fixa))delete t.fixa;
+        t.ordem=ordenar(boas.map(k=>({k,at:ponto(k).at,entrega:!ehRet(k),depois:!ehRet(k)&&boas.includes(k.slice(0,-1)+'r')?k.slice(0,-1)+'r':null})),D||tabelaReta(pts),t.fixa).map(x=>x.k);
+        if(cfg().key&&aqui){const o=[...t.ordem],c=await R.caminho([ini,...o.map(k=>ponto(k).at)]);if(meu!==plano||T()!==t)return;o.forEach((k,i)=>t.trechos[k]=c.trechos[i])}
+      }else t.ordem=[];
+    }catch(e){console.warn(e);if(!t.ordem.every(k=>boas.includes(k))||t.ordem.length!==boas.length)t.ordem=boas;aviso(e.message)}
+    finally{if(meu===plano)espera()}
+    t.ordem.push(...ruins);t.em=Date.now();salvar();
+    const k=t.ordem[0];if(antes&&k&&k!==antes&&corrida(antes)&&chaves(corrida(antes)).includes(antes)){navigator.vibrate?.([80,60,80]);aviso(`A ordem mudou. Agora: ${ehRet(k)?'retirar em':'entregar em'} ${ponto(k).txt}.`)}
+    if(pagina()==='delivery')tela();
+  }
+  /* para o mapa: a próxima parada e o caminho até ela */
+  const guia=()=>{const t=T(),k=t?.ordem[0],p=k&&ponto(k);return p?.at?{id:k,at:p.at,t:t.trechos[k],por:x=>t.trechos[k]=x,pg:'delivery',desenha:tela}:null};
+
+  /* ---------- começar e encerrar ---------- */
+  async function comecar(){
+    const S=dados();if(S.run?.saiu)return aviso('Encerre a rota de pacotes antes de começar o Delivery.');
+    if(!navigator.geolocation)return aviso('Este navegador não tem GPS. Abra no Chrome.');
+    S.turno={data:iso(),inicio:Date.now(),veh:cfg().useDl||'moto',n:0,gps:G.novaTrilha(),corridas:[],ordem:[],trechos:{}};
+    salvar();ligarGravador();tela();
+    if(!await gps(0)&&T())aviso('Sem localização não dá para contar os km. Libere ela para este site nas permissões do Chrome.');
+  }
+  const contas=(t,fim)=>{const f=t.corridas.filter(c=>c.st==='feita'),ganho=soma(f,c=>c.val),km=t.gps?t.gps.km:t.km,gas=t.gas??km*porKm(t.veh),seg=(fim-t.inicio)/1000;return{f,ganho,km,gas,seg,limpo:ganho-gas}};
+  async function encerrar(){
+    const ab=abertas().length;await G.agora();
+    if(!await perguntar('Parar de rodar?',ab?`<strong>${ab===1?'1 corrida aberta não entra':ab+' corridas abertas não entram'} na conta.</strong> Se já fez, marque antes.`:'O tempo e os km deste turno ficam guardados.','Parar de rodar'))return;
+    const t=T(),fim=Date.now(),c=contas(t,fim);
+    if(c.f.length||c.km>.2||c.seg>300)dados().turnos.unshift({data:t.data,inicio:t.inicio,fim,veh:t.veh,km:+c.km.toFixed(3),est:+t.gps.est.toFixed(3),gas:+c.gas.toFixed(3),corridas:c.f.map(x=>({cat:x.cat,st:'feita',val:x.val,r:nome(x.ret),e:nome(x.ent),pegou:x.pegou||0,em:x.em}))});
+    dados().turno=null;G.parar();apaga();salvar();tela();aviso('Turno guardado.')}
+
+  /* ---------- tela ---------- */
+  const placar=()=>{const t=T(),c=contas(t,Date.now());
+    $('#dl-placar').innerHTML=`<div><b>${tempo(c.seg)}</b><span>rodando</span></div><div><b>${quilometros(c.km)}</b><span>${t.gps.ult?'rodados':'esperando GPS'}</span></div><div><b class="verde">${reais(c.ganho)}</b><span>${c.f.length} ${c.f.length===1?'corrida':'corridas'}</span></div><div><b class="${c.limpo<0?'vermelho':''}">${reais(c.limpo)}</b><span>limpo${c.seg>600?`, ${reais(c.limpo/(c.seg/3600))}/h`:''}</span></div>`};
+  function vivo(){if(T()&&pagina()==='delivery'&&$('#dl-placar'))placar()}
+  setInterval(vivo,20000);
+  const linhaParada=(k,i,eta)=>{const c=corrida(k),p=ponto(k);return`<li><span class="num ${i?'':'prox'}">#${c.n}</span><button class="par" data-act="dl-abrir" data-id="${c.id}"><span><small class="oque">${ehRet(k)?'Retirar':'Entregar'}</small><span class="rua">${esc(p.txt)}</span>${selo(c.cat)}${p.comp?`<small class="comp">${esc(p.comp)}</small>`:''}<small>${esc(p.end||(p.bairro&&!p.txt.includes(p.bairro)?p.bairro:''))}</small>${p.at?'':'<small class="aviso">Não achei no mapa. Toque para corrigir</small>'}</span><span class="lado">${eta?hora(eta):''}${ehRet(k)?'':`<small>${c.val?reais(c.val):'sem valor'}</small>`}</span></button></li>`};
+  const feitaLi=c=>`<li class="feita"><span class="num ok">#${c.n}</span><button class="par" data-act="dl-abrir" data-id="${c.id}"><span><span class="rua">${esc(c.ret.txt)} para ${esc(c.ent.txt)}</span>${selo(c.cat)}</span><span class="lado">${hora(c.em)}<small>${reais(c.val)}</small></span></button></li>`;
+  function tela(){
+    const el=$('#dl-txt'),pg=$('#pg-delivery'),t=T(),S=dados();
+    if(!t){pg.className='pg on semrota';return parado(el)}
+    const k=t.ordem[0],c=k&&corrida(k),p=k&&ponto(k),tem=!!(p?.at&&t.trechos[k]);
+    pg.className='pg on guiando'+(tem?'':' semrota');
+    let eta=Date.now(),ok=true;const lista=t.ordem.map((x,i)=>{const r=t.trechos[x];if(!r)ok=false;if(ok)eta+=r.seg*1000;const h=ok?eta:0;eta+=3*60000;return linhaParada(x,i,h)}).join('');
+    const modo=t.veh==='carro'?'driving':'two-wheeler',alvo=p&&(p.at&&(p.prec==='voce'||p.prec==='numero')?p.at[1]+','+p.at[0]:encodeURIComponent(comCidade(p.end||p.txt)));
+    const q=p&&partes(p.txt);
+    const conta='<div id="dl-placar" class="placar-dl"></div>';
+    el.innerHTML=`${k?`<div class="faixa-empresa" style="--c:${CAT[c.cat].cor}"><b class="etq">#${c.n}</b><strong>${ehRet(k)?'Retirar':'Entregar'}</strong><span>${CAT[c.cat].n}</span></div>
+      <div class="placa"><div><span class="rua">${esc(q.rua)}</span><span class="n">${esc(q.n)}</span>${p.end||p.bairro?`<span class="bairro">${esc(p.end||(q.rua===p.bairro?'Bairro, sem o número':p.bairro))}</span>`:''}${p.comp?`<span class="comp">${esc(p.comp)}</span>`:''}</div></div>
+      <p style="margin-bottom:16px">${ehRet(k)?`Depois leva para <strong>${esc(nome(c.ent))}</strong>. `:`Retirado em ${esc(c.ret.txt)}. `}<strong>${c.val?reais(c.val):'Sem valor'}</strong></p>
+      ${conta}<h2>Ordem das paradas</h2><ol class="paradas">${lista}</ol>`
+      :`${conta}<h1 style="margin-bottom:8px">${t.corridas.length?'Sem corrida agora':'Rodando'}</h1><p class="apoio" style="margin-bottom:22px">Pegou uma corrida? Toque em Falar corrida e diga: “retirada na Pizzaria do Zé, entrega na Rua Treze de Maio 250, 8 reais”. Também vale “do Jardim Brasil pro Centro”.</p>`}
+      ${feitas().length?`<h2>Feitas</h2><ol class="paradas">${[...feitas()].reverse().map(feitaLi).join('')}</ol>`:''}
+      <button class="link" data-act="dl-tabela">Tabela de preços do grupo</button><br><button class="link vermelho" data-act="dl-parar">Parar de rodar</button>
+      <div class="fixo">${k?`<div class="agir tres"><a class="bt faixa" target="_blank" rel="noopener" aria-label="Abrir no Google Maps" href="https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${alvo}">${ic('navegar')}Maps</a><button class="bt verdao" data-act="dl-feito" data-k="${k}">${ic('ok')}<span>${ehRet(k)?'Peguei':'Entreguei'}</span></button><button class="bt azul mais" data-act="dl-falar" aria-label="Falar nova corrida">${ic('mic')}</button></div>`
+        :`<div class="agir fala"><button class="bt faixa" data-act="dl-falar">${ic('mic')}Falar corrida</button><button class="bt" data-act="dl-digitar" aria-label="Digitar corrida">${ic('teclado')}</button></div>`}</div>`;
+    placar();
+    if(tem){pg.prepend($('#mapa'));
+      const l=t.ordem.filter(x=>t.trechos[x]).map((x,i)=>({fase:i?'depois':'agora',pts:t.trechos[x].pts}));if(t.gps.pts.length>1)l.unshift({fase:'feito',pts:t.gps.pts});
+      mostrar({trechos:l,pontos:[{at:t.gps.ult?.at||t.trechos[k].pts[0],tipo:'eu'},...t.ordem.filter(x=>ponto(x).at).map((x,i)=>({at:ponto(x).at,n:corrida(x).n,tipo:i?ehRet(x)?'ret':'':'prox'}))],foco:p.at,chave:'dl'+k});painelNav()}
+  }
+  function parado(el){
+    const S=dados(),mes=iso().slice(0,7),m=S.turnos.filter(t=>t.data.startsWith(mes)),c=m.flatMap(t=>t.corridas),por=x=>c.filter(y=>y.cat===x),ganho=soma(c,x=>x.val),gas=soma(m,t=>t.gas),h=soma(m,t=>(t.fim-t.inicio)/36e5);
+    el.innerHTML=`<div class="topo"><div><h1>Delivery</h1><p class="apoio">Corridas do grupo e do iFood</p></div></div>
+      ${S.run?.saiu?'<div class="recado">Você está numa rota de pacotes. Encerre ela para começar o Delivery.</div>':''}
+      <div class="ditado"><p class="fala">Ao começar, o app conta o tempo e os km. Depois é só ir falando as corridas.</p>
+      <div class="troca escura" role="group" aria-label="Rodar de">${['moto','carro'].map(v=>`<button data-act="dl-veh" data-v="${v}" aria-pressed="${(cfg().useDl||'moto')===v}">${ic(v)}${v==='moto'?'Moto':'Carro'}</button>`).join('')}</div>
+      <button class="bt faixa" data-act="dl-comecar">${ic('navegar')}Começar a rodar</button></div>
+      <button class="lote" data-act="dl-tabela"><span><strong>Tabela de preços do grupo</strong><br><span class="apoio">${S.precos.length?`${S.precos.length} ${S.precos.length===1?'preço guardado':'preços guardados'}`:'O app aprende os valores por bairro'}</span></span><span class="v">${ic('seta')}</span></button>
+      ${m.length?`<div class="sec"><h2>Este mês</h2></div><dl class="conta">${['grupo','ifood'].filter(x=>por(x).length).map(x=>`<div><dt>${selo(x)} ${por(x).length} ${por(x).length===1?'corrida':'corridas'}</dt><dd>${reais(soma(por(x),y=>y.val))}</dd></div>`).join('')}<div><dt>Combustível, ${quilometros(soma(m,t=>t.km))}</dt><dd>− ${reais(gas)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${ganho<gas?'vermelho':'verde'}">${reais(ganho-gas)}</dd></div></dl><p class="compara">${tempo(h*3600)} rodando${h>.2?`, <strong>${reais((ganho-gas)/h)} limpos por hora</strong>`:''}.</p>`:''}
+      ${S.turnos.length?`<div class="sec"><h2>Turnos</h2></div>${S.turnos.slice(0,40).map((t,i)=>`<button class="lote" data-act="dl-turno" data-i="${i}"><span><strong>${porExtenso(t.data)}</strong><br><span class="apoio">${tempo((t.fim-t.inicio)/1000)}, ${quilometros(t.km)}, ${t.corridas.length} ${t.corridas.length===1?'corrida':'corridas'}</span></span><span class="v">${reais(soma(t.corridas,x=>x.val))}${ic('seta')}</span></button>`).join('')}`:''}`;
+  }
+  function verTurno(i){const t=dados().turnos[i],c=contas(t,t.fim);
+    abrirFolha(`<h2>${porExtenso(t.data)}</h2><p>Das ${hora(t.inicio)} às ${hora(t.fim)}. <strong>${tempo(c.seg)} rodando.</strong></p>
+      <dl class="conta"><div><dt>Ganho</dt><dd>${reais(c.ganho)}</dd></div><div><dt>Combustível de ${t.veh}, ${quilometros(t.km)}</dt><dd>− ${reais(t.gas)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${c.limpo<0?'vermelho':'verde'}">${reais(c.limpo)}</dd></div></dl>
+      ${c.seg>600?`<p>${reais(c.limpo/(c.seg/3600))} limpos por hora${t.km>1?` e ${reais(c.ganho/t.km)} por km`:''}.</p>`:''}
+      <ol class="paradas">${t.corridas.map((x,n)=>`<li><span class="num ok">#${n+1}</span><div class="par"><span><span class="rua">${esc(x.r)} para ${esc(x.e)}</span>${selo(x.cat)}</span><span class="lado">${hora(x.em)}<small>${reais(x.val)}</small></span></div></li>`).join('')}</ol>
+      <div class="passos"><button class="bt" data-f="ok">Fechar</button><button class="link vermelho" data-f="apaga">Apagar este turno</button></div>`);
+    folha.querySelector('[data-f=ok]').onclick=()=>folha.close();
+    folha.querySelector('[data-f=apaga]').onclick=async()=>{folha.close();if(!await perguntar('Apagar este turno?','O tempo, os km e as corridas dele somem. Não dá para desfazer.','Apagar turno',true))return;dados().turnos.splice(i,1);salvar();tela()}}
+
+  /* ---------- falar ---------- */
+  function ouvir(titulo,dica,usa){
+    if(!Voz)return aviso('Este navegador não tem ditado. Abra no Chrome.');
+    let pronto=false,txt='';const v=new Voz();v.lang='pt-BR';v.interimResults=true;
+    const d=document.createElement('dialog');d.className='ouve';d.innerHTML=`<h2>${titulo}</h2><p id="ouve-txt" class="apoio">${dica}</p><button class="bt">Cancelar</button>`;document.body.append(d);
+    d.querySelector('button').onclick=()=>{pronto=true;try{v.abort()}catch{}d.close()};d.onclose=()=>{pronto=true;try{v.abort?.()}catch{}d.remove()};
+    const fim=()=>{if(pronto)return;pronto=true;d.close();if(txt.trim()){navigator.vibrate?.(80);usa(txt.trim())}else aviso('Não ouvi nada. Toque no microfone e fale de novo.')};
+    v.onresult=e=>{txt=[...e.results].map(r=>r[0].transcript).join(' ');const x=d.querySelector('#ouve-txt');x.textContent=txt;x.className='';if(e.results[e.results.length-1].isFinal)fim()};
+    v.onerror=e=>{const m={'not-allowed':'Libere o microfone para este site nas permissões do Chrome.','service-not-allowed':'O ditado está bloqueado neste navegador. Use o Chrome.','audio-capture':'Não encontrei o microfone.',network:'O ditado precisa de internet.'}[e.error];if(m){pronto=true;d.close();aviso(m)}};
+    v.onend=fim;d.showModal();try{v.start()}catch{d.close()}
+  }
+  const falar=()=>ouvir('Fale a corrida','Retirada em tal lugar, entrega em tal lugar, e o valor.',t=>{const x=entender(t);formulario(null,x)});
+
+  /* ---------- formulário da corrida ---------- */
+  function formulario(c,x={}){
+    const S=dados(),novo=!c;let cat=c?.cat||x.cat||S.ultCat||'grupo',mexeuVal=!!(c?.val||x.val);
+    const P={ret:c?.ret||null,ent:c?.ent||null},vez={ret:0,ent:0},busca={};
+    const usadas=S.comercios.slice(0,8);
+    const campo=(k,t,v)=>`<div class="campo"><span>${t}</span><div class="com-mic"><input id="d-${k}" value="${esc(v)}" placeholder="${k==='ret'?'Comércio, rua ou bairro':'Rua e número, ou bairro'}" autocomplete="off" enterkeyhint="done" aria-label="${t}">${Voz?`<button type="button" class="bt" data-mic="${k}" aria-label="Falar: ${t}">${ic('mic')}</button>`:''}</div>${k==='ret'&&usadas.length?`<div class="chips lojas">${usadas.map((l,i)=>`<button type="button" data-loja="${i}">${esc(l.nome)}</button>`).join('')}</div>`:''}<div id="d-${k}-st" class="achado" role="status"></div></div>`;
+    abrirFolha(`<h2>${novo?'Nova corrida':'Corrida #'+c.n}</h2><form>
+      <div class="troca" role="group" aria-label="De onde veio">${Object.entries(CAT).map(([k,v])=>`<button type="button" data-cat="${k}" aria-pressed="${k===cat}">${v.n}</button>`).join('')}</div>
+      ${campo('ret','Retirar em',c?.ret.txt??x.ret??'')}${campo('ent','Entregar em',c?.ent.txt??x.ent??'')}
+      <label class="campo"><span>Valor</span><input id="d-val" inputmode="numeric" enterkeyhint="done" data-reais value="${c?.val||x.val?virgula(c?.val||x.val):''}"><small id="d-dica"></small></label>
+      <label class="liga" id="d-guarda" hidden><span id="d-guarda-t"></span><input type="checkbox"></label>
+      <div class="passos"><button class="bt faixa">${novo?'Pôr na rota':'Salvar corrida'}</button>
+      ${c&&c.st!=='feita'?`<button type="button" class="bt" data-f="${c.st==='ir'?'peguei':'entreguei'}">${c.st==='ir'?'Já peguei esta':'Já entreguei esta'}</button><button type="button" class="bt" data-f="primeiro">Fazer esta primeiro</button>`:''}
+      ${c?.st==='feita'?'<button type="button" class="bt" data-f="volta">Não entreguei ainda</button>':''}
+      ${c?'<button type="button" class="bt perigo" data-f="apaga">Desistir desta corrida</button>':''}</div></form>`);
+    const val=$('#d-val'),dig=val.oninput;val.oninput=()=>{dig();mexeuVal=!!val.value;preco()};
+    const status=k=>{const e=$(`#d-${k}-st`),p=P[k];if(!e)return;
+      e.innerHTML=busca[k]?'<span class="apoio">Procurando</span>':!p?'':!p.at?`<button type="button" class="link" data-mapa="${k}">Não achei. Mostrar onde fica</button>`:`<span class="${p.aprox||p.duvida?'aviso':'verde'}">${p.loja||p.end?esc(p.end||p.txt):p.prec==='bairro'?'Só o bairro, ponto aproximado':p.prec==='lugar'?`Achei no mapa${p.bairro?', '+esc(p.bairro):''}. Confira`:esc(p.duvida?`No mapa é ${p.duvida}`:p.prec==='numero'?`Casa localizada${p.bairro?', '+p.bairro:''}`:p.prec==='voce'?'Ponto marcado por você':`Achei a rua${p.bairro?', '+p.bairro:''}`)}</span><button type="button" class="link" data-mapa="${k}">Ver no mapa</button>`;
+      const b=e.querySelector('[data-mapa]');if(b)b.onclick=()=>noMapa(k)};
+    /* preço pela tabela do grupo, e guardar o que é novo */
+    function preco(){
+      const a=P.ret?.bairro,b=P.ent?.bairro,l=S.precos,g=$('#d-guarda');if(!g)return;
+      const p=cat==='grupo'&&b?precoDe(l,a,b):null;
+      if(p&&!mexeuVal)val.value=virgula(p.v);
+      const v=numero(val.value);
+      $('#d-dica').textContent=p&&v===p.v?`Preço da tabela: ${par(p.a,p.b)}.`:'';
+      const muda=cat==='grupo'&&a&&b&&v>0&&(!p||p.v!==v);
+      if(muda){$('#d-guarda-t').innerHTML=acharPar(l,a,b)?`Mudar o preço de ${esc(par(a,b))}<small>Hoje está ${reais(acharPar(l,a,b).v)}.</small>`:`Guardar este preço<small>${esc(par(a,b))}</small>`;if(g.hidden)g.querySelector('input').checked=!p}
+      g.hidden=!muda}
+    async function resolver(k){
+      const e=$(`#d-${k}`),t=e.value.trim(),meu=++vez[k];if(P[k]&&P[k].txt===t)return;
+      if(!t){P[k]=null;busca[k]=null;status(k);return preco()}
+      const w=busca[k]=achar(t);status(k);const p=await w;if(meu!==vez[k])return;busca[k]=null;P[k]=p;if(!$(`#d-${k}`))return;if(p?.txt&&p.txt!==t)$(`#d-${k}`).value=p.txt;status(k);preco()}
+    async function noMapa(k){const p=P[k],txt=$(`#d-${k}`).value.trim();
+      const l=await lugarNoMapa(p?.at?'Confira o lugar':`Onde fica ${esc(txt)}?`,p?.at?p.end||txt:/\d/.test(txt)?txt:'',p?.at||null);if(!l)return;
+      const base=await ruasDe(cfg().city).catch(()=>null),q=partes(l.texto),nomeado=p?.loja||!p?.at&&!/\d/.test(txt)&&!/^(rua|av|avenida|travessa|estrada|rodovia|alameda|pra[cç]a)\b/i.test(txt);
+      P[k]={txt:nomeado?txt:l.texto,...(nomeado?{end:l.texto}:{}),at:l.at,prec:'voce',bairro:l.at?bairroDe(base,q,{at:l.at,achou:q.rua}):''};
+      if(nomeado&&l.at){const o=S.comercios.findIndex(z=>z.nome.toLowerCase()===txt.toLowerCase());if(o>=0)S.comercios.splice(o,1);S.comercios.unshift({nome:txt,end:l.texto,at:l.at,bairro:P[k].bairro});salvar()}
+      vez[k]++;const e=$(`#d-${k}`);if(e){e.value=P[k].txt;status(k);preco()}}
+    for(const k of['ret','ent']){const e=$(`#d-${k}`);e.onchange=()=>resolver(k);e.onkeydown=z=>{if(z.key==='Enter'){z.preventDefault();e.blur()}};if(P[k])status(k);else resolver(k)}
+    val.onkeydown=z=>{if(z.key==='Enter'){z.preventDefault();val.blur()}};
+    folha.querySelectorAll('[data-loja]').forEach(b=>b.onclick=()=>{$('#d-ret').value=usadas[b.dataset.loja].nome;resolver('ret')});
+    folha.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;folha.querySelectorAll('[data-cat]').forEach(q=>q.setAttribute('aria-pressed',q===b));preco()});
+    folha.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>{const k=b.dataset.mic;ouvir(k==='ret'?'Onde retira?':'Onde entrega?','Comércio, rua e número, ou só o bairro.',t=>{const z=entender(t);$(`#d-${k}`).value=z[k]||z.ret||z.ent||t;if(z.val&&!mexeuVal){val.value=virgula(z.val);mexeuVal=true}resolver(k)})});
+    preco();
+    const fechar=()=>{folha.close();if(!T())return;planejar()};
+    folha.querySelector('form').onsubmit=async e=>{e.preventDefault();
+      for(const k of['ret','ent'])if(!$(`#d-${k}`).value.trim()){aviso(k==='ret'?'Falta onde retirar.':'Falta onde entregar.');return $(`#d-${k}`).focus()}
+      const bt=folha.querySelector('.passos .faixa');bt.disabled=true;
+      resolver('ret');resolver('ent');await Promise.all([busca.ret,busca.ent]);await 0;bt.disabled=false;if(!folha.open||!T())return;
+      for(const k of['ret','ent'])if(!P[k])return;
+      const v=numero(val.value),g=$('#d-guarda');preco();
+      if(!g.hidden&&g.querySelector('input').checked)guardarPreco(S.precos,P.ret.bairro,P.ent.bairro,v);
+      S.ultCat=cat;
+      const li=S.comercios.findIndex(l=>l.nome===P.ret.txt);if(li>0)S.comercios.unshift(...S.comercios.splice(li,1));
+      if(c){const igual=c.ret===P.ret&&c.ent===P.ent;Object.assign(c,{cat,ret:P.ret,ent:P.ent,val:v});if(igual){salvar();folha.close();return tela()}}
+      else{const t=T();t.corridas.push({id:Date.now().toString(36),n:++t.n,cat,ret:P.ret,ent:P.ent,val:v,st:'ir',criada:Date.now()})}
+      fechar()};
+    folha.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const f=b.dataset.f,t=T();
+      if(f==='primeiro'){t.fixa=c.id+(c.st==='ir'?'r':'e')}
+      if(f==='apaga')t.corridas.splice(t.corridas.indexOf(c),1);
+      if(f==='volta'){c.st='levar';delete c.em}
+      if(f==='peguei'){c.st='levar';c.pegou=Date.now()}
+      if(f==='entreguei'){c.st='feita';c.em=Date.now()}
+      fechar()});
+  }
+
+  /* ---------- tabela de preços ---------- */
+  function tabela(){
+    const S=dados();
+    abrirFolha(`<h2>Tabela de preços do grupo</h2><p>O preço vale para ir e para voltar. Deixe “De” vazio quando o valor é o mesmo saindo de qualquer lugar.</p>
+      ${Voz?`<button type="button" class="bt faixa" id="t-fala" style="margin-bottom:16px">${ic('mic')}Falar um preço</button>`:''}
+      <div id="t-lista"></div><button type="button" class="link" id="t-mais">Adicionar digitando</button>
+      <div class="passos"><button type="button" class="bt azul" id="t-ok">Pronto</button></div>`);
+    const L=$('#t-lista'),linha=p=>`<div class="preco"><input data-a value="${esc(p.a)}" placeholder="De (qualquer lugar)" aria-label="De" autocomplete="off" enterkeyhint="done"><input data-b value="${esc(p.b)}" placeholder="Para" aria-label="Para" autocomplete="off" enterkeyhint="done"><input data-reais inputmode="numeric" enterkeyhint="done" value="${p.v?virgula(p.v):''}" aria-label="Valor"><button type="button" class="redondo" aria-label="Tirar este preço">${ic('x')}</button></div>`;
+    const le=()=>{S.precos=[...L.children].map(l=>({a:l.querySelector('[data-a]').value.trim(),b:l.querySelector('[data-b]').value.trim(),v:numero(l.querySelector('[data-reais]').value)})).filter(p=>p.b&&p.v>0);salvar()};
+    const arma=()=>{mascara(L);L.querySelectorAll('.redondo').forEach(b=>b.onclick=()=>{b.parentNode.remove();le()});L.querySelectorAll('input').forEach(i=>{i.onchange=le;i.onkeydown=e=>{if(e.key==='Enter')i.blur()}})};
+    L.innerHTML=S.precos.map(linha).join('');arma();
+    $('#t-mais').onclick=()=>{L.insertAdjacentHTML('beforeend',linha({a:'',b:'',v:0}));arma();L.lastElementChild.querySelector('input').focus()};
+    $('#t-ok').onclick=()=>folha.close();folha.addEventListener('close',()=>{le();if(pagina()==='delivery')tela()},{once:true});
+    const f=$('#t-fala');if(f)f.onclick=()=>ouvir('Fale o preço','Exemplo: do Jardim Brasil para o Centro, 8 reais.',async t=>{
+      const x=entender(t);if(!x.val)return aviso(`Não entendi o valor em “${t}”. Fale de novo com “reais” no fim.`);
+      let a=x.ret,b=x.ent;if(!b){b=a;a=''}if(!b)return aviso('Faltou o bairro. Fale de novo.');
+      const base=await ruasDe(cfg().city).catch(()=>null),n=z=>z?bonito(base,procurarBairro(base,z)?.nome||z):'';a=n(a);b=n(b);le();guardarPreco(S.precos,a,b,x.val);salvar();
+      if(folha.open){L.innerHTML=S.precos.map(linha).join('');arma()}aviso(`Guardado: ${a?a+' e ':''}${b}, ${reais(x.val)}.`)});
+  }
+
+  const acoes={
+    'dl-comecar':comecar,'dl-parar':encerrar,'dl-tabela':tabela,'dl-falar':falar,'dl-digitar'(){formulario(null)},
+    'dl-veh'(b){cfg().useDl=b.dataset.v;salvar();tela()},'dl-turno'(b){verTurno(+b.dataset.i)},
+    'dl-abrir'(b){const c=T()?.corridas.find(c=>c.id===b.dataset.id);if(c)formulario(c)},
+    'dl-feito'(b){const t=T(),k=b.dataset.k,c=corrida(k);if(!c||t.ordem[0]!==k)return;G.agora();
+      if(ehRet(k)){c.st='levar';c.pegou=Date.now()}else{c.st='feita';c.em=Date.now()}
+      navigator.vibrate?.(120);if(t.fixa===k)delete t.fixa;t.ordem.shift();delete t.trechos[k];salvar();tela();scrollTo(0,0);
+      if(!t.trechos[t.ordem[0]]&&ponto(t.ordem[0]||'')?.at)planejar(true)}
+  };
+  /* linha para a tela de Ganhos */
+  const resumoMes=mes=>{const m=dados().turnos.filter(t=>t.data.startsWith(mes)),c=m.flatMap(t=>t.corridas),g=soma(c,x=>x.val);return c.length?{n:c.length,ganho:g,limpo:g-soma(m,t=>t.gas)}:null};
+  return{tela,vivo,guia,acoes,resumoMes,planejar};
+}

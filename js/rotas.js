@@ -20,7 +20,7 @@ export async function achar(texto,perto){
   if(!f)return null;
   const at=f.geometry.coordinates,l=f.properties.layer;
   if(perto&&reta(perto,at)>120)return null; /* caiu em outra região: melhor avisar do que errar */
-  return{at,achou:f.properties.label,exato:l==='address'||l==='venue',cidade:!['address','venue','street'].includes(l)};
+  return{at,achou:f.properties.label,exato:l==='address'||l==='venue',cidade:!['address','venue','street'].includes(l),camada:l};
 }
 function ordemLocal(ini,lista,fim){
   const falta=[...lista],o=[];let p=ini;
@@ -73,3 +73,6 @@ export async function sugerir(texto,perto){
     rua:p.layer==='address'?p.street||p.name:p.name,n:p.housenumber||'',bairro:p.neighbourhood||p.borough||'',cidade:p.locality||p.localadmin||p.county||'',uf:p.region_a||'',
     at:f.geometry.coordinates,exato:p.layer==='address'||p.layer==='venue'}});
 }
+
+/* tempo de carro entre todos os pontos, em segundos; null se o serviço falhar */
+export async function matriz(pts){try{const d=(await chama('/openrouteservice/v2/matrix/driving-car',{locations:pts,metrics:['duration']})).durations;return d?.length===pts.length&&d.every(l=>l.every(v=>v!==null))?d:null}catch(e){console.warn(e.message);return null}}
