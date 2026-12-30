@@ -357,8 +357,6 @@ dialog .passos .apoio{margin:-4px 0 10px}
 .agir.fala .bt:last-child{width:60px;padding:0}.agir.fala .bt:last-child .ic{margin:0}
 .par small.oque{font-weight:700;color:var(--placa)}
 .pino.ret{background:var(--asfalto);border-radius:8px}
-.troca.escura{background:#2c3a4e;margin:0 0 12px}
-.troca.escura button{color:#b8c4d4}.troca.escura button[aria-pressed=true]{background:#fff;color:var(--asfalto)}
 .com-mic{display:grid;grid-template-columns:1fr auto;gap:8px}
 .com-mic .bt{width:52px;min-height:52px;padding:0}.com-mic .bt .ic{margin:0}
 .achado{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;font-weight:600}

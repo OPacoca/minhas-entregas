@@ -24,6 +24,7 @@ function carregar(d){
   if(!s.cfg.valores.length&&s.cfg.val>0)s.cfg.valores=[{n:'Pacote',v:s.cfg.val}];
   /* dados da primeira versão */
   s.days=s.days.map(x=>/^\d\d\/\d\d\/\d{4}$/.test(x.date)?{...x,date:x.date.split('/').reverse().join('-')}:x);
+  if(s.turno)s.turno.veh='moto'; /* Delivery é só de moto */
   if(s.run&&!s.run.ordem)s.run=null;
   if(s.run)s.items.forEach((i,k)=>{if(!i.num&&(i.st!=='pend'||s.run.ordem.includes(i.id)))i.num=String(k+1)});
   return s;

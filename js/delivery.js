@@ -78,7 +78,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   async function comecar(){
     const S=dados();if(S.run?.saiu)return aviso('Encerre a rota de pacotes antes de começar o Delivery.');
     if(!navigator.geolocation)return aviso('Este navegador não tem GPS. Abra no Chrome.');
-    S.turno={data:iso(),inicio:Date.now(),veh:cfg().useDl||'moto',n:0,gps:G.novaTrilha(),corridas:[],ordem:[],trechos:{}};
+    S.turno={data:iso(),inicio:Date.now(),veh:'moto',n:0,gps:G.novaTrilha(),corridas:[],ordem:[],trechos:{}};
     salvar();ligarGravador();tela();
     if(!await gps(0)&&T())aviso('Sem localização não dá para contar os km. Libere ela para este site nas permissões do Chrome.');
   }
@@ -103,7 +103,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     const k=t.ordem[0],c=k&&corrida(k),p=k&&ponto(k),tem=!!(p?.at&&t.trechos[k]);
     pg.className='pg on guiando'+(tem?'':' semrota');
     let eta=Date.now(),ok=true;const lista=t.ordem.map((x,i)=>{const r=t.trechos[x];if(!r)ok=false;if(ok)eta+=r.seg*1000;const h=ok?eta:0;eta+=3*60000;return linhaParada(x,i,h)}).join('');
-    const modo=t.veh==='carro'?'driving':'two-wheeler',alvo=p&&(p.at&&(p.prec==='voce'||p.prec==='numero')?p.at[1]+','+p.at[0]:encodeURIComponent(comCidade(p.end||p.txt)));
+    const alvo=p&&(p.at&&(p.prec==='voce'||p.prec==='numero')?p.at[1]+','+p.at[0]:encodeURIComponent(comCidade(p.end||p.txt)));
     const q=p&&partes(p.txt);
     const conta='<div id="dl-placar" class="placar-dl"></div>';
     el.innerHTML=`${k?`<div class="faixa-empresa" style="--c:${CAT[c.cat].cor}"><b class="etq">#${c.n}</b><strong>${ehRet(k)?'Retirar':'Entregar'}</strong><span>${CAT[c.cat].n}</span></div>
@@ -113,7 +113,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       :`${conta}<h1 style="margin-bottom:8px">${t.corridas.length?'Sem corrida agora':'Rodando'}</h1><p class="apoio" style="margin-bottom:22px">Pegou uma corrida? Toque em Falar corrida e diga: “retirada na Pizzaria do Zé, entrega na Rua Treze de Maio 250, 8 reais”. Também vale “do Jardim Brasil pro Centro”.</p>`}
       ${feitas().length?`<h2>Feitas</h2><ol class="paradas">${[...feitas()].reverse().map(feitaLi).join('')}</ol>`:''}
       <button class="link" data-act="dl-tabela">Tabela de preços do grupo</button><br><button class="link vermelho" data-act="dl-parar">Parar de rodar</button>
-      <div class="fixo">${k?`<div class="agir tres"><a class="bt faixa" target="_blank" rel="noopener" aria-label="Abrir no Google Maps" href="https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${alvo}">${ic('navegar')}Maps</a><button class="bt verdao" data-act="dl-feito" data-k="${k}">${ic('ok')}<span>${ehRet(k)?'Peguei':'Entreguei'}</span></button><button class="bt azul mais" data-act="dl-falar" aria-label="Falar nova corrida">${ic('mic')}</button></div>`
+      <div class="fixo">${k?`<div class="agir tres"><a class="bt faixa" target="_blank" rel="noopener" aria-label="Abrir no Google Maps" href="https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&dir_action=navigate&destination=${alvo}">${ic('navegar')}Maps</a><button class="bt verdao" data-act="dl-feito" data-k="${k}">${ic('ok')}<span>${ehRet(k)?'Peguei':'Entreguei'}</span></button><button class="bt azul mais" data-act="dl-falar" aria-label="Falar nova corrida">${ic('mic')}</button></div>`
         :`<div class="agir fala"><button class="bt faixa" data-act="dl-falar">${ic('mic')}Falar corrida</button><button class="bt" data-act="dl-digitar" aria-label="Digitar corrida">${ic('teclado')}</button></div>`}</div>`;
     placar();
     if(tem){pg.prepend($('#mapa'));
@@ -125,7 +125,6 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     el.innerHTML=`<div class="topo"><div><h1>Delivery</h1><p class="apoio">Corridas do grupo e do iFood</p></div></div>
       ${S.run?.saiu?'<div class="recado">Você está numa rota de pacotes. Encerre ela para começar o Delivery.</div>':''}
       <div class="ditado"><p class="fala">Ao começar, o app conta o tempo e os km. Depois é só ir falando as corridas.</p>
-      <div class="troca escura" role="group" aria-label="Rodar de">${['moto','carro'].map(v=>`<button data-act="dl-veh" data-v="${v}" aria-pressed="${(cfg().useDl||'moto')===v}">${ic(v)}${v==='moto'?'Moto':'Carro'}</button>`).join('')}</div>
       <button class="bt faixa" data-act="dl-comecar">${ic('navegar')}Começar a rodar</button></div>
       <button class="lote" data-act="dl-tabela"><span><strong>Tabela de preços do grupo</strong><br><span class="apoio">${S.precos.length?`${S.precos.length} ${S.precos.length===1?'preço guardado':'preços guardados'}`:'O app aprende os valores por bairro'}</span></span><span class="v">${ic('seta')}</span></button>
       ${m.length?`<div class="sec"><h2>Este mês</h2></div><dl class="conta">${['grupo','ifood'].filter(x=>por(x).length).map(x=>`<div><dt>${selo(x)} ${por(x).length} ${por(x).length===1?'corrida':'corridas'}</dt><dd>${reais(soma(por(x),y=>y.val))}</dd></div>`).join('')}<div><dt>Combustível, ${quilometros(soma(m,t=>t.km))}</dt><dd>− ${reais(gas)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${ganho<gas?'vermelho':'verde'}">${reais(ganho-gas)}</dd></div></dl><p class="compara">${tempo(h*3600)} rodando${h>.2?`, <strong>${reais((ganho-gas)/h)} limpos por hora</strong>`:''}.</p>`:''}
@@ -133,7 +132,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   }
   function verTurno(i){const t=dados().turnos[i],c=contas(t,t.fim);
     abrirFolha(`<h2>${porExtenso(t.data)}</h2><p>Das ${hora(t.inicio)} às ${hora(t.fim)}. <strong>${tempo(c.seg)} rodando.</strong></p>
-      <dl class="conta"><div><dt>Ganho</dt><dd>${reais(c.ganho)}</dd></div><div><dt>Combustível de ${t.veh}, ${quilometros(t.km)}</dt><dd>− ${reais(t.gas)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${c.limpo<0?'vermelho':'verde'}">${reais(c.limpo)}</dd></div></dl>
+      <dl class="conta"><div><dt>Ganho</dt><dd>${reais(c.ganho)}</dd></div><div><dt>Combustível, ${quilometros(t.km)}</dt><dd>− ${reais(t.gas)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${c.limpo<0?'vermelho':'verde'}">${reais(c.limpo)}</dd></div></dl>
       ${c.seg>600?`<p>${reais(c.limpo/(c.seg/3600))} limpos por hora${t.km>1?` e ${reais(c.ganho/t.km)} por km`:''}.</p>`:''}
       <ol class="paradas">${t.corridas.map((x,n)=>`<li><span class="num ok">#${n+1}</span><div class="par"><span><span class="rua">${esc(x.r)} para ${esc(x.e)}</span>${selo(x.cat)}</span><span class="lado">${hora(x.em)}<small>${reais(x.val)}</small></span></div></li>`).join('')}</ol>
       <div class="passos"><button class="bt" data-f="ok">Fechar</button><button class="link vermelho" data-f="apaga">Apagar este turno</button></div>`);
@@ -242,7 +241,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
 
   const acoes={
     'dl-comecar':comecar,'dl-parar':encerrar,'dl-tabela':tabela,'dl-falar':falar,'dl-digitar'(){formulario(null)},
-    'dl-veh'(b){cfg().useDl=b.dataset.v;salvar();tela()},'dl-turno'(b){verTurno(+b.dataset.i)},
+    'dl-turno'(b){verTurno(+b.dataset.i)},
     'dl-abrir'(b){const c=T()?.corridas.find(c=>c.id===b.dataset.id);if(c)formulario(c)},
     'dl-feito'(b){const t=T(),k=b.dataset.k,c=corrida(k);if(!c||t.ordem[0]!==k)return;G.agora();
       if(ehRet(k)){c.st='levar';c.pegou=Date.now()}else{c.st='feita';c.em=Date.now()}
