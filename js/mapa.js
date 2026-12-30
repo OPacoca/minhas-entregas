@@ -1,6 +1,6 @@
 /* Mapa com a rota. Se o mapa não carregar, desenha um croqui do percurso. */
 const ESTILO='https://tiles.openfreemap.org/styles/liberty';
-let gl,mapa,marcas=[],pronto=false,ultimo,falhou=false;
+let gl,mapa,marcas=[],pronto=false,ultimo,falhou=false,eu=null;
 const caixa=()=>document.getElementById('mapa');
 const no=(c,h='')=>{const e=document.createElement('div');e.className=c;e.innerHTML=h;return e};
 const lar='<svg class="ic"><use href="#i-casa"/></svg>';
@@ -61,10 +61,11 @@ function pinta(){
     mapa.addLayer({id:'rota-seta',type:'symbol',source:'rota',filter:['!=',['get','fase'],'feito'],layout:{'symbol-placement':'line','symbol-spacing':70,'icon-image':'seta','icon-size':['interpolate',['linear'],['zoom'],12,.55,16,.95],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-rotation-alignment':'map'}});
   }
   marcas.forEach(m=>m.remove());
+  eu=null;
   marcas=[...d.pontos].reverse().map(p=>{
     const gota=p.tipo==='prox',e=p.tipo==='eu'?no('eu'):p.tipo==='casa'?no('lar',lar):no('',`<div class="pino ${p.tipo||''}"><span>${p.n}</span></div>`);
     if(gota)e.style.zIndex=5;
-    return new gl.Marker({element:e,anchor:gota?'bottom':'center'}).setLngLat(p.at).addTo(mapa)});
+    const m=new gl.Marker({element:e,anchor:gota?'bottom':'center'}).setLngLat(p.at).addTo(mapa);if(p.tipo==='eu')eu=m;return m});
   enquadrar(0);
 }
 export function enquadrar(duration=400){if(!pronto||!ultimo)return;mapa.resize();mapa.fitBounds(enquadra(ultimo),{padding:{top:70,bottom:46,left:44,right:44},maxZoom:16.2,duration})}
@@ -104,3 +105,6 @@ export async function mapaDeEscolha(alvo,at,zoom){
   m.once('style.load',()=>{const a=alvo.querySelector('.maplibregl-ctrl-attrib');a?.classList.remove('maplibregl-compact-show');a?.removeAttribute('open')});
   return{centro:()=>{const c=m.getCenter();return[c.lng,c.lat]},ir:c=>m.easeTo({center:c,zoom:17}),fim:()=>m.remove()};
 }
+
+/* ponto azul acompanhando o GPS */
+export function posicao(at){if(ultimo){const p=ultimo.pontos.find(p=>p.tipo==='eu');if(p)p.at=at}if(pronto&&eu)eu.setLngLat(at)}
