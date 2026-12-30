@@ -2,311 +2,93 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#111418">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123f9c">
 <title>Minhas Entregas</title>
-<style>
-:root{--bg:#111418;--card:#1c2127;--fg:#eef1f4;--mut:#98a2ad;--ac:#ffb000;--ok:#2fbf71;--bad:#e5534b}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;padding:12px 12px 84px}
-h2{font-size:18px;margin:14px 0 8px}
-.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px}
-input,select{width:100%;padding:13px;border-radius:10px;border:1px solid #333b44;background:#0d1013;color:var(--fg);font-size:16px;margin:4px 0 8px}
-label{font-size:13px;color:var(--mut)}
-label.chk{display:flex;gap:8px;align-items:center;margin:8px 0}.chk input{width:auto;margin:0}
-button,a.btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;background:#303842;color:var(--fg);font-size:16px;font-weight:600;text-align:center;text-decoration:none;margin-top:8px}
-.pri{background:var(--ac)!important;color:#111!important}.ok{background:var(--ok)!important;color:#08130c!important}.bad{background:var(--bad)!important}
-.row{display:flex;gap:8px}.row>*{flex:1}
-.mini button{padding:9px;font-size:14px}
-.mut{color:var(--mut);font-size:13px}.warn{color:var(--ac);font-size:13px}
-.big{font-size:28px;font-weight:700}
-#mic{padding:24px;font-size:20px}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);padding:6px;gap:6px}
-nav button{margin:0;font-size:14px;padding:13px 2px}nav button.on{background:var(--ac);color:#111}
-#lock{position:fixed;inset:0;background:var(--bg);z-index:10;padding:40px 16px;display:none}#lock.on{display:block}
-#msg{position:fixed;left:12px;right:12px;bottom:76px;background:#000;border:1px solid var(--ac);border-radius:10px;padding:10px;display:none;z-index:20}
-.modal{position:fixed;inset:0;background:#000c;display:none;align-items:center;padding:16px;z-index:8}.modal.on{display:flex}.modal .card{width:100%}
-.page{display:none}.page.on{display:block}
-</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/192.png">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-pacote" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <polyline points="3.29 7 12 12 20.71 7" /> <path d="m7.5 4.27 9 5.15" /></symbol><symbol id="i-mapa" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /></symbol><symbol id="i-carteira" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /> <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></symbol><symbol id="i-ajuste" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-teclado" viewBox="0 0 24 24"><path d="M10 8h.01" /> <path d="M12 12h.01" /> <path d="M14 8h.01" /> <path d="M16 12h.01" /> <path d="M18 8h.01" /> <path d="M6 8h.01" /> <path d="M7 16h10" /> <path d="M8 12h.01" /> <rect width="20" height="16" x="2" y="4" rx="2" /></symbol><symbol id="i-navegar" viewBox="0 0 24 24"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" /></symbol><symbol id="i-ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-moto" viewBox="0 0 24 24"><path d="m18 14-1-3" /> <path d="m3 9 6 2a2 2 0 0 1 2-2h2a2 2 0 0 1 1.99 1.81" /> <path d="M8 17h3a1 1 0 0 0 1-1 6 6 0 0 1 6-6 1 1 0 0 0 1-1v-.75A5 5 0 0 0 17 5" /> <circle cx="19" cy="17" r="3" /> <circle cx="5" cy="17" r="3" /></symbol><symbol id="i-carro" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /> <circle cx="7" cy="17" r="2" /> <path d="M9 17h6" /> <circle cx="17" cy="17" r="2" /></symbol><symbol id="i-casa" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol><symbol id="i-deposito" viewBox="0 0 24 24"><path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11" /> <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z" /> <path d="M6 13h12" /> <path d="M6 17h12" /></symbol><symbol id="i-alerta" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></symbol><symbol id="i-agenda" viewBox="0 0 24 24"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="m9 15 2 2 4-4" /></symbol><symbol id="i-rota" viewBox="0 0 24 24"><path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15" /> <circle cx="18" cy="19" r="3" /> <circle cx="6" cy="5" r="3" /></symbol><symbol id="i-parar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-chave" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol></svg>
 
-<section id="p-add" class="page">
-  <button id="mic" class="pri">🎤 Começar a ditar</button>
-  <p class="mut" id="heard">Fale um endereço por vez: "Rua Treze de Maio, 250, Centro". Cada fala vira uma entrega.</p>
-  <div class="card">
-    <label>Ou digite o endereço</label><input id="addr" placeholder="Rua, número, bairro">
-    <label>Valor que você recebe nesta e nas próximas (R$)</label><input id="val" inputmode="decimal">
-    <button id="addBtn">Adicionar entrega</button>
+<main>
+  <div id="pg-pacotes" class="pg"></div>
+  <div id="pg-rota" class="pg semrota"><div id="mapa"></div><div class="painel" id="painel"></div></div>
+  <div id="pg-ganhos" class="pg"></div>
+  <div id="pg-ajustes" class="pg">
+    <form id="f-ajustes">
+    <div class="topo"><h1>Ajustes</h1></div>
+    <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-chave"/></svg>Mapa</h2>
+      <label class="campo"><span>Chave do mapa</span><input id="c-key" type="password" autocomplete="off"><small>Crie grátis em <a href="https://account.heigit.org" target="_blank" rel="noopener">account.heigit.org</a>, copie e cole aqui.</small></label>
+      <label class="campo"><span>Cidade das entregas</span><input id="c-city" placeholder="Cidade, UF"><small>Usada quando você não fala a cidade no endereço.</small></label>
+    </section>
+    <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-moto"/></svg>Moto</h2>
+      <div class="dupla">
+        <label class="campo"><span>Km por litro</span><input id="moto-kml" inputmode="decimal"></label>
+        <label class="campo"><span>Preço do litro</span><input id="moto-price" inputmode="numeric" data-reais></label>
+      </div>
+      <label class="campo"><span>Combustível</span><select id="moto-fuel"><option value="gasolina">Gasolina</option><option value="etanol">Álcool (etanol)</option></select></label>
+    </section>
+    <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-carro"/></svg>Carro</h2>
+      <div class="dupla">
+        <label class="campo"><span>Km por litro</span><input id="carro-kml" inputmode="decimal"></label>
+        <label class="campo"><span>Preço do litro</span><input id="carro-price" inputmode="numeric" data-reais></label>
+      </div>
+      <label class="campo"><span>Combustível</span><select id="carro-fuel"><option value="gasolina">Gasolina</option><option value="etanol">Álcool (etanol)</option></select></label>
+    </section>
+    <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-pacote"/></svg>Entregas</h2>
+      <label class="campo"><span>Entrego de</span><select id="c-use"><option value="moto">Moto</option><option value="carro">Carro</option></select></label>
+      <label class="campo"><span>Minutos parado em cada entrega</span><input id="c-stop" inputmode="numeric"><small>Entra no cálculo do tempo da rota.</small></label>
+      <label class="liga"><span>Voltar para casa no fim<small>Soma o caminho de volta na rota.</small></span><input type="checkbox" id="c-back"></label>
+    </section>
+    <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-deposito"/></svg>Buscar a mercadoria</h2>
+      <label class="liga"><span>Descontar a ida ao depósito<small>Conta ida e volta, uma vez por dia.</small></span><input type="checkbox" id="c-dep"></label>
+      <label class="campo"><span>Busco de</span><select id="c-pick"><option value="carro">Carro</option><option value="moto">Moto</option></select></label>
+      <label class="campo"><span>Endereço de casa</span><input id="c-home" placeholder="Rua, número, bairro"></label>
+      <label class="campo"><span>Endereço do depósito</span><input id="c-depot" placeholder="Rua, número, bairro"></label>
+    </section>
+    <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-agenda"/></svg>Dias de pagamento</h2>
+      <label class="campo"><span>O primeiro período vai do dia 1 até o dia</span><input id="c-cut" inputmode="numeric"></label>
+      <div class="dupla">
+        <label class="campo"><span>1º período cai dia</span><input id="c-pay1" inputmode="numeric"></label>
+        <label class="campo"><span>2º período cai dia</span><input id="c-pay2" inputmode="numeric"></label>
+      </div>
+      <p class="apoio" id="pay-txt"></p>
+    </section>
+    <button class="bt faixa">Salvar ajustes</button>
+    </form>
+    <section class="grupo" style="margin-top:26px"><h2>Seus dados</h2>
+      <p class="apoio">Entregas e ganhos ficam guardados só neste celular. Faça uma cópia de vez em quando.</p>
+      <div class="dupla" style="margin:14px 0"><button class="bt" data-act="backup">Copiar dados</button><button class="bt" data-act="restaurar">Restaurar</button></div>
+      <button class="link" data-act="sair">Sair do app</button>
+      <p class="apoio">Rotas: openrouteservice.org. Mapa: OpenFreeMap. Dados: © OpenStreetMap.</p>
+    </section>
   </div>
-  <h2 id="count"></h2>
-  <div id="list"></div>
-  <button id="start" class="pri">🏍️ Iniciar rota</button>
-</section>
+</main>
 
-<section id="p-route" class="page"><div id="route"></div></section>
-<section id="p-money" class="page"><div id="money"></div></section>
+<nav class="barra" aria-label="Páginas"><div>
+  <button data-pg="pacotes"><svg class="ic" aria-hidden="true"><use href="#i-pacote"/></svg>Pacotes</button>
+  <button data-pg="rota"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg>Rota</button>
+  <button data-pg="ganhos"><svg class="ic" aria-hidden="true"><use href="#i-carteira"/></svg>Ganhos</button>
+  <button data-pg="ajustes"><svg class="ic" aria-hidden="true"><use href="#i-ajuste"/></svg>Ajustes</button>
+</div></nav>
 
-<section id="p-cfg" class="page">
-  <div class="card">
-    <label>Chave do openrouteservice (grátis em account.heigit.org)</label><input id="c-key" type="password" autocomplete="off">
-    <label>Cidade e estado padrão</label><input id="c-city" placeholder="Cidade, UF">
-  </div>
-  <div class="card"><h2>🏍️ Minha moto</h2>
-    <label>Quantos km faz por litro</label><input id="moto-kml" inputmode="decimal">
-    <label>Combustível</label><select id="moto-fuel"><option value="gasolina">Gasolina</option><option value="etanol">Álcool (etanol)</option></select>
-    <label>Preço do litro que você paga (R$)</label><input id="moto-price" inputmode="decimal">
-  </div>
-  <div class="card"><h2>🚗 Meu carro</h2>
-    <label>Quantos km faz por litro</label><input id="carro-kml" inputmode="decimal">
-    <label>Combustível</label><select id="carro-fuel"><option value="gasolina">Gasolina</option><option value="etanol">Álcool (etanol)</option></select>
-    <label>Preço do litro que você paga (R$)</label><input id="carro-price" inputmode="decimal">
-  </div>
-  <div class="card"><h2>📦 Entregas</h2>
-    <label>Veículo que você usa para entregar</label><select id="c-use"><option value="moto">Moto</option><option value="carro">Carro</option></select>
-    <label class="chk"><input type="checkbox" id="c-back"> A rota termina em casa</label>
-  </div>
-  <div class="card"><h2>🏭 Buscar a mercadoria</h2>
-    <label class="chk"><input type="checkbox" id="c-dep"> Contar o custo de ir buscar (ida e volta)</label>
-    <label>Veículo que você usa para buscar</label><select id="c-pick"><option value="carro">Carro</option><option value="moto">Moto</option></select>
-    <label>Endereço da sua casa</label><input id="c-home">
-    <label>Endereço de onde você busca (depósito)</label><input id="c-depot">
-  </div>
-  <button id="save" class="pri">Salvar ajustes</button>
-  <button id="out">Sair do app</button>
-  <div class="card">
-    <button id="exp">Copiar backup dos dados</button>
-    <button id="imp">Restaurar backup</button>
-  </div>
-  <p class="mut">Os dados ficam só neste celular. Os endereços são enviados ao openrouteservice para calcular a rota. Mapa: © openrouteservice.org, dados © OpenStreetMap.</p>
-</section>
+<div id="login"><form>
+  <img class="logo" src="icons/192.png" alt="">
+  <h1 id="l-tit">Minhas Entregas</h1><p id="l-sub"></p>
+  <label class="campo"><span>Usuário</span><input id="l-user" autocomplete="username" autocapitalize="none"></label>
+  <label class="campo"><span>Senha</span><input id="l-pass" type="password" autocomplete="current-password"></label>
+  <label class="campo" id="l-de-novo"><span>Repita a senha</span><input id="l-pass2" type="password" autocomplete="new-password"></label>
+  <p class="erro" id="l-erro" role="alert"></p>
+  <button class="bt faixa" id="l-ok">Entrar</button>
+  <button type="button" class="link" id="l-esqueci">Esqueci a senha</button>
+</form></div>
 
-<div id="lock"><div class="card">
-  <h2 id="l-title">Entrar</h2>
-  <label>Usuário</label><input id="l-user" autocomplete="username">
-  <label>Senha</label><input id="l-pass" type="password" autocomplete="current-password">
-  <div id="l-again"><label>Repita a senha</label><input id="l-pass2" type="password" autocomplete="new-password"></div>
-  <button id="l-ok" class="pri">Entrar</button>
-  <button id="l-forgot">Esqueci a senha (apaga tudo deste celular)</button>
-</div></div>
-
-<div id="ask" class="modal"><div class="card">
-  <h2>Vai entregar com o quê hoje?</h2>
-  <button data-v="moto">🏍️ Moto</button><button data-v="carro">🚗 Carro</button><button data-v="">Cancelar</button>
-</div></div>
-
-<div id="msg"></div>
-<nav>
-  <button data-p="add">Pacotes</button><button data-p="route">Rota</button><button data-p="money">Ganhos</button><button data-p="cfg">Ajustes</button>
-</nav>
-
-<script>
-const API='https://api.heigit.org', KEY='entregas.v1';
-const $=s=>document.querySelector(s);
-let S={cfg:{key:'',city:'Amparo, SP',home:'',depot:'',dep:true,back:false,val:0,use:'moto',pick:'carro',moto:{kml:35,fuel:'gasolina',price:6},carro:{kml:10,fuel:'gasolina',price:6}},items:[],run:null,days:[]};
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d)S={...S,...d,cfg:{...S.cfg,...d.cfg}}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){msg('Não consegui salvar no celular!')}};
-const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num=v=>{v=String(v).replace(/[^\d,.]/g,'');if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');return parseFloat(v)||0};
-const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const perKm=v=>{const x=S.cfg[v];return x&&x.kml>0?x.price/x.kml:0};
-const today=()=>new Date().toLocaleDateString('pt-BR');
-let tm;function msg(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(tm);tm=setTimeout(()=>m.style.display='none',4500)}
-function go(p){document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));render()}
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
-
-const full=a=>{const c=S.cfg.city.split(',')[0].trim().toLowerCase();return c&&a.toLowerCase().includes(c)?a:a+', '+S.cfg.city};
-
-/* ---- pacotes ---- */
-function add(a){a=a.trim();if(!a)return;S.items.push({id:Date.now()+Math.random(),addr:a,val:num($('#val').value),st:'pend'});save();render();msg('Entrega '+S.items.length+': '+a)}
-$('#addBtn').onclick=()=>{add($('#addr').value);$('#addr').value=''};
-$('#val').onchange=()=>{S.cfg.val=num($('#val').value);save()};
-
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec,listening=false;
-function micUI(){$('#mic').textContent=listening?'⏹️ Parar de ditar':'🎤 Começar a ditar';$('#mic').className=listening?'bad':'pri'}
-function listen(){
-  rec=new SR();rec.lang='pt-BR';rec.interimResults=true;
-  rec.onresult=e=>{const r=e.results[e.results.length-1];$('#heard').textContent=r[0].transcript;if(r.isFinal){add(r[0].transcript);navigator.vibrate?.(80)}};
-  rec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','network'].includes(e.error)){listening=false;msg(e.error==='network'?'Sem internet para o ditado.':'Libere o microfone para este site.')}};
-  rec.onend=()=>{if(listening)setTimeout(()=>listening&&listen(),250);else micUI()};
-  rec.start();
-}
-$('#mic').onclick=()=>{if(!SR)return msg('Este navegador não tem ditado. Abra no Chrome, ou use o microfone do teclado.');listening=!listening;micUI();if(listening)listen();else rec.stop()};
-
-/* ---- mapa ---- */
-async function call(path,body){
-  const r=await fetch(API+path,{method:body?'POST':'GET',headers:{Authorization:S.cfg.key,...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)});
-  if(!r.ok)throw new Error(r.status===401||r.status===403?'Chave do mapa inválida':r.status===429?'Limite do mapa atingido, espere um minuto':'Erro do mapa '+r.status);
-  return r.json();
-}
-let homeAt=null;
-async function geo(addr){
-  let q='/pelias/v1/search?size=1&boundary.country=BR&text='+encodeURIComponent(full(addr));
-  if(homeAt)q+='&focus.point.lon='+homeAt[0]+'&focus.point.lat='+homeAt[1];
-  const f=(await call(q)).features?.[0];
-  return f?{at:f.geometry.coordinates,found:f.properties.label,exact:f.properties.layer==='address'}:null;
-}
-const here=()=>new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res([p.coords.longitude,p.coords.latitude]),()=>res(null),{enableHighAccuracy:true,timeout:15000})});
-const air=(a,b)=>{const x=(b[0]-a[0])*Math.cos((a[1]+b[1])*Math.PI/360),y=b[1]-a[1];return Math.hypot(x,y)*111.32};
-/* ordem sem o serviço: vizinho mais próximo + 2-opt em linha reta */
-function localOrder(start,list,end){
-  const rest=[...list],out=[];let p=start;
-  while(rest.length){let k=0;rest.forEach((s,i)=>{if(air(p,s.at)<air(p,rest[k].at))k=i});const [n]=rest.splice(k,1);out.push(n);p=n.at}
-  const len=o=>{const pts=[start,...o.map(s=>s.at),...(end?[end]:[])];return pts.slice(1).reduce((t,q,i)=>t+air(pts[i],q),0)};
-  let best=len(out),again=true;
-  for(let pass=0;again&&pass<6;pass++){again=false;
-    for(let i=0;i<out.length-1;i++)for(let j=i+1;j<out.length;j++){
-      const t=[...out.slice(0,i),...out.slice(i,j+1).reverse(),...out.slice(j+1)],l=len(t);
-      if(l<best-1e-6){out.splice(0,out.length,...t);best=l;again=true}}}
-  return out;
-}
-async function km(points){
-  let m=0;
-  for(let i=0;i<points.length-1;i+=49){
-    const part=points.slice(i,i+50);
-    const r=await call('/openrouteservice/v2/directions/driving-car',{coordinates:part,radiuses:part.map(()=>-1)});
-    m+=r.routes[0].summary.distance;
-  }
-  return m/1000;
-}
-
-const askVehicle=()=>new Promise(res=>{const m=$('#ask');m.classList.add('on');
-  m.querySelectorAll('button').forEach(b=>{b.classList.toggle('pri',b.dataset.v===S.cfg.use);b.onclick=()=>{m.classList.remove('on');res(b.dataset.v)}})});
-async function startRoute(){
-  if(!S.cfg.key){go('cfg');return msg('Primeiro coloque a chave do mapa nos Ajustes.')}
-  if(!S.items.some(i=>i.st==='pend'))return msg('Adicione os pacotes primeiro.');
-  const veh=await askVehicle();if(!veh)return;
-  const b=$('#start');b.disabled=true;
-  try{
-    b.textContent='Pegando sua localização…';
-    const gps=await here();
-    let home=null,depot=null;
-    if(S.cfg.home){const g=await geo(S.cfg.home);home=homeAt=g&&g.at}
-    if(S.cfg.depot){const g=await geo(S.cfg.depot);depot=g&&g.at}
-    const start=gps||home;
-    if(!start)throw new Error('Libere a localização ou preencha o endereço de casa');
-    const pend=S.items.filter(i=>i.st==='pend');
-    for(let n=0;n<pend.length;n++){
-      const it=pend[n];if(it.at)continue;
-      b.textContent=`Procurando endereços ${n+1}/${pend.length}…`;
-      Object.assign(it,await geo(it.addr)||{found:null});save();
-      await new Promise(r=>setTimeout(r,700)); /* respeita o limite por minuto */
-    }
-    b.textContent='Montando a melhor ordem…';
-    const ok=pend.filter(i=>i.at),lost=pend.filter(i=>!i.at),end=S.cfg.back?home:null;
-    let order=null;
-    if(ok.length&&ok.length<=50){
-      try{
-        const r=await call('/vroom/v0',{jobs:ok.map((s,i)=>({id:i+1,location:s.at})),vehicles:[{id:1,profile:'driving-car',start,...(end?{end}:{})}]});
-        const o=r.routes[0].steps.filter(s=>s.type==='job').map(s=>ok[(s.id??s.job)-1]);
-        const left=ok.filter(s=>!o.includes(s));order=[...o,...left];
-      }catch(e){msg(e.message+'. Usei a ordem aproximada.')}
-    }
-    order=order||localOrder(start,ok,end);
-    let routeKm=0,depKm=0;
-    try{
-      if(order.length)routeKm=await km([start,...order.map(s=>s.at),...(end?[end]:[])]);
-      if(S.cfg.dep&&home&&depot)depKm=await km([home,depot,home]);
-    }catch(e){msg('Ordem pronta, mas não calculei todos os km: '+e.message)}
-    S.items=[...S.items.filter(i=>i.st!=='pend'),...order,...lost];
-    /* se a rota for refeita no mesmo dia, mantém o que já foi rodado */
-    const p=S.run,done=S.items.filter(i=>i.st!=='pend').length,f=p&&p.n?Math.min(1,done/p.n):0;
-    const oldKm=p?p.routeKm*f:0,oldGas=p?p.routeGas*f:0;
-    S.run={veh,n:done+order.length+lost.length,routeKm:oldKm+routeKm,routeGas:oldGas+routeKm*perKm(veh),depKm,depGas:depKm*perKm(S.cfg.pick),pick:S.cfg.pick};
-    save();go('route');
-  }catch(e){msg(e.message==='Failed to fetch'?'Sem conexão com o mapa.':e.message)}
-  finally{b.disabled=false;b.textContent='🏍️ Iniciar rota'}
-}
-$('#start').onclick=startRoute;
-
-/* ---- ações ---- */
-const find=id=>S.items.findIndex(i=>i.id===id);
-window.act=(what,id)=>{
-  const k=find(id),it=S.items[k];if(!it)return;
-  if(what==='del'){if(!confirm('Apagar a entrega "'+it.addr+'"?'))return;S.items.splice(k,1)}
-  if(what==='edit'){const a=prompt('Endereço',it.addr);if(a===null)return;const v=prompt('Valor (R$)',String(it.val).replace('.',','));
-    if(a.trim()&&a.trim()!==it.addr){it.addr=a.trim();delete it.at;delete it.found}if(v!==null)it.val=num(v)}
-  if(what==='up'&&k>0)[S.items[k-1],S.items[k]]=[S.items[k],S.items[k-1]];
-  if(what==='next'){S.items.splice(k,1);const f=S.items.findIndex(i=>i.st==='pend');S.items.splice(f<0?S.items.length:f,0,it)}
-  if(what==='done'){it.st='done';navigator.vibrate?.(120)}
-  if(what==='fail')it.st='fail';
-  if(what==='undo')it.st='pend';
-  save();render();
-};
-function totals(){
-  const done=S.items.filter(i=>i.st==='done'),sum=a=>a.reduce((t,i)=>t+i.val,0);
-  const u=S.run||{routeKm:0,depKm:0,routeGas:0,depGas:0};
-  return{done,earned:sum(done),all:sum(S.items),km:u.routeKm+u.depKm,gas:u.routeGas+u.depGas,routeGas:u.routeGas,depGas:u.depGas};
-}
-window.endDay=()=>{
-  if(!S.items.length)return;
-  if(!confirm('Encerrar o dia? Os pacotes entregues vão para Ganhos e o que faltou entregar continua na lista.'))return;
-  const t=totals();
-  S.days.unshift({date:today(),n:t.done.length,earned:t.earned,km:t.km,gas:t.gas,routeGas:t.routeGas,depGas:t.depGas,paid:false,list:t.done.map(i=>({a:i.addr,v:i.val}))});
-  S.items=S.items.filter(i=>i.st!=='done').map(i=>({...i,st:'pend'}));S.run=null;save();go('money');
-};
-window.paid=n=>{S.days[n].paid=!S.days[n].paid;save();render()};
-
-/* ---- telas ---- */
-function render(){
-  const pend=S.items.filter(i=>i.st==='pend'),t=totals();
-  $('#count').textContent=S.items.length?`${S.items.length} pacote(s) • ${brl(t.all)}`:'';
-  $('#list').innerHTML=S.items.map((i,n)=>`<div class="card"><b>Entrega ${n+1}</b> ${i.st==='done'?'✅':i.st==='fail'?'❌':''} <span class="mut">${brl(i.val)}</span><div>${esc(i.addr)}</div>
-    <div class="row mini"><button onclick="act('edit',${i.id})">Editar</button><button onclick="act('up',${i.id})">Subir</button><button onclick="act('del',${i.id})">Apagar</button></div></div>`).join('');
-
-  let h='';
-  if(!S.run)h='<div class="card">Adicione os pacotes e toque em <b>Iniciar rota</b>.</div>';
-  else{
-    const c=pend[0];
-    h=`<div class="card"><div class="mut">${t.done.length} de ${S.items.length} entregues • ${brl(t.earned)} de ${brl(t.all)}</div>
-      <div class="mut">Entregas (${S.run.veh}): ${S.run.routeKm.toFixed(1)} km ≈ ${brl(t.routeGas)}</div>
-      <div class="mut">Buscar (${S.run.pick}): ${S.run.depKm.toFixed(1)} km ≈ ${brl(t.depGas)}</div>
-      <div><b>Limpo previsto no dia: ${brl(t.all-t.gas)}</b></div></div>`;
-    if(c){
-      const warn=!c.found?'⚠️ Não achei no mapa. Ficou no fim: confira o endereço.':!c.exact?'⚠️ Achei só aproximado: '+esc(c.found):'';
-      h+=`<div class="card"><div class="mut">PRÓXIMA ENTREGA</div><div class="big">${esc(c.addr)}</div><div class="warn">${warn}</div>
-      <a class="btn pri" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=${S.run.veh==='carro'?'driving':'two-wheeler'}&dir_action=navigate&destination=${encodeURIComponent(full(c.addr))}">🧭 Abrir no Google Maps</a>
-      <button class="ok" onclick="act('done',${c.id})">✅ Entreguei</button><button class="bad" onclick="act('fail',${c.id})">Não consegui entregar</button></div>`;
-    }else h+='<div class="card big">Rota terminada 🎉</div>';
-    h+=S.items.filter(i=>i!==c).map(i=>`<div class="card">${i.st==='done'?'✅':i.st==='fail'?'❌':'⏳'} ${esc(i.addr)}<div class="mini">${i.st==='pend'?`<button onclick="act('next',${i.id})">Fazer agora</button>`:`<button onclick="act('undo',${i.id})">Desfazer</button>`}</div></div>`).join('');
-    h+='<button onclick="endDay()">Encerrar o dia</button>';
-  }
-  $('#route').innerHTML=h;
-
-  const due=S.days.filter(d=>!d.paid).reduce((x,d)=>x+d.earned,0);
-  $('#money').innerHTML=`<div class="card"><div class="mut">A RECEBER</div><div class="big">${brl(due+t.earned)}</div><div class="mut">inclui ${brl(t.earned)} do dia em aberto</div></div>`+
-    (S.run?`<div class="card"><div class="mut">LIMPO HOJE (até agora)</div><div class="big">${brl(t.earned-t.gas)}</div><div class="mut">${brl(t.earned)} entregue − ${brl(t.routeGas)} entregas − ${brl(t.depGas)} busca</div></div>`:'')+
-    S.days.map((d,n)=>`<div class="card"><b>${d.date}</b> • ${d.n} entrega(s)<div class="big">${brl(d.earned)}</div>
-      <div class="mut">${d.km.toFixed(1)} km • entregas ≈ ${brl(d.routeGas)} • busca ≈ ${brl(d.depGas)}</div><div><b>Limpo: ${brl(d.earned-d.gas)}</b></div>
-      <button class="${d.paid?'ok':''}" onclick="paid(${n})">${d.paid?'✅ Recebido (toque para desfazer)':'Marcar como recebido'}</button></div>`).join('');
-}
-
-/* ---- ajustes ---- */
-const VEH=['moto','carro'],TXT=['key','city','home','depot','use','pick'];
-function fill(){for(const k of TXT)$('#c-'+k).value=S.cfg[k];$('#c-dep').checked=S.cfg.dep;$('#c-back').checked=S.cfg.back;
-  for(const v of VEH)for(const k of ['kml','fuel','price'])$('#'+v+'-'+k).value=k==='fuel'?S.cfg[v][k]:String(S.cfg[v][k]).replace('.',',');
-  $('#val').value=S.cfg.val?String(S.cfg.val).replace('.',','):''}
-$('#save').onclick=()=>{const c=S.cfg;for(const k of TXT)c[k]=$('#c-'+k).value.trim();
-  for(const v of VEH)c[v]={kml:num($('#'+v+'-kml').value),fuel:$('#'+v+'-fuel').value,price:num($('#'+v+'-price').value)};
-  c.dep=$('#c-dep').checked;c.back=$('#c-back').checked;homeAt=null;save();msg('Ajustes salvos.');go('add')};
-$('#exp').onclick=()=>navigator.clipboard.writeText(JSON.stringify({...S,cfg:{...S.cfg,key:''}})).then(()=>msg('Backup copiado. Cole em uma conversa sua do WhatsApp.'),()=>msg('Não consegui copiar.'));
-$('#imp').onclick=()=>{const t=prompt('Cole o backup');if(!t)return;try{const d=JSON.parse(t);if(!Array.isArray(d.items)||!Array.isArray(d.days))throw 0;const key=S.cfg.key;S={...d,cfg:{...S.cfg,...d.cfg,key}};save();fill();go('money')}catch(e){msg('Backup inválido.')}};
-
-/* ---- login: trava local do app neste celular ---- */
-const SESSION=KEY+'.ate',LOGIN=KEY+'.login',DAY=12*3600*1000;
-const hash=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-const login=()=>localStorage.getItem(LOGIN);
-function lock(){const has=login();$('#l-title').textContent=has?'Entrar':'Crie seu login';$('#l-again').style.display=has?'none':'block';$('#l-forgot').style.display=has?'block':'none';$('#l-pass').value=$('#l-pass2').value='';$('#lock').classList.toggle('on',!(has&&+localStorage.getItem(SESSION)>Date.now()))}
-$('#l-ok').onclick=async()=>{const u=$('#l-user').value.trim(),p=$('#l-pass').value,has=login();
-  if(!u||p.length<4)return msg('Preencha o usuário e uma senha com 4 ou mais caracteres.');
-  const h=await hash(u.toLowerCase()+':'+p);
-  if(!has){if(p!==$('#l-pass2').value)return msg('As senhas não são iguais.');localStorage.setItem(LOGIN,h)}
-  else if(h!==has)return msg('Usuário ou senha errados.');
-  localStorage.setItem(SESSION,Date.now()+DAY);$('#l-pass').value=$('#l-pass2').value='';$('#lock').classList.remove('on')};
-$('#l-forgot').onclick=()=>{if(!confirm('Isso apaga entregas, ganhos e ajustes deste celular. Continuar?'))return;[KEY,LOGIN,SESSION].forEach(k=>localStorage.removeItem(k));location.reload()};
-$('#out').onclick=()=>{localStorage.removeItem(SESSION);lock()};
-lock();
-fill();go(S.cfg.key?(S.run?'route':'add'):'cfg');
-</script>
+<dialog id="folha"></dialog>
+<div id="espera" role="status"><i></i><span id="espera-txt"></span></div>
+<div id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

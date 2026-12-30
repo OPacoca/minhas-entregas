@@ -1,0 +1,13 @@
+# Minhas Entregas
+
+App de celular para entregas: dita os endereços, monta a rota e controla os ganhos.
+
+- `index.html`: estrutura das telas
+- `css/app.css`: visual
+- `js/app.js`: telas e ações
+- `js/rotas.js`: endereços, melhor ordem e caminho (openrouteservice)
+- `js/mapa.js`: mapa (MapLibre + OpenFreeMap)
+- `js/contas.js`: dinheiro, datas e períodos de pagamento
+- `sw.js`: abre o app sem internet
+
+Os dados de cada pessoa ficam no próprio celular.

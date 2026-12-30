@@ -1,0 +1,62 @@
+/* Conversa com o openrouteservice: achar endereço, melhor ordem e caminho. */
+const API='https://api.heigit.org';
+let chave='';
+export const usarChave=k=>chave=k;
+async function chama(caminho,corpo){
+  let r;
+  try{r=await fetch(API+caminho,{method:corpo?'POST':'GET',headers:{Authorization:chave,...(corpo?{'Content-Type':'application/json'}:{})},body:corpo&&JSON.stringify(corpo)})}
+  catch{throw new Error('Sem internet para falar com o mapa. Tente de novo.')}
+  if(r.ok)return r.json();
+  const e=new Error(r.status===401||r.status===403?'A chave do mapa não foi aceita. Confira em Ajustes.':r.status===429?'O mapa pediu uma pausa. Espere 1 minuto e tente de novo.':`O mapa respondeu com erro ${r.status}. Tente de novo.`);
+  e.fatal=[401,403,429].includes(r.status);throw e;
+}
+/* distância em linha reta, km */
+export const reta=(a,b)=>{const x=(b[0]-a[0])*Math.cos((a[1]+b[1])*Math.PI/360),y=b[1]-a[1];return Math.hypot(x,y)*111.32};
+
+export async function achar(texto,perto){
+  let q='/pelias/v1/search?size=1&boundary.country=BR&text='+encodeURIComponent(texto);
+  if(perto)q+=`&focus.point.lon=${perto[0].toFixed(4)}&focus.point.lat=${perto[1].toFixed(4)}`;
+  const f=(await chama(q)).features?.[0];
+  if(!f)return null;
+  const at=f.geometry.coordinates,l=f.properties.layer;
+  if(perto&&reta(perto,at)>120)return null; /* caiu em outra região: melhor avisar do que errar */
+  return{at,achou:f.properties.label,exato:l==='address'||l==='venue',cidade:!['address','venue','street'].includes(l)};
+}
+function ordemLocal(ini,lista,fim){
+  const falta=[...lista],o=[];let p=ini;
+  while(falta.length){let k=0;falta.forEach((s,i)=>{if(reta(p,s.at)<reta(p,falta[k].at))k=i});const[n]=falta.splice(k,1);o.push(n);p=n.at}
+  const comp=l=>{const pts=[ini,...l.map(s=>s.at),...(fim?[fim]:[])];return pts.slice(1).reduce((t,q,i)=>t+reta(pts[i],q),0)};
+  let melhor=comp(o),mudou=true;
+  for(let v=0;mudou&&v<6;v++){mudou=false;
+    for(let i=0;i<o.length-1;i++)for(let j=i+1;j<o.length;j++){
+      const t=[...o.slice(0,i),...o.slice(i,j+1).reverse(),...o.slice(j+1)],c=comp(t);
+      if(c<melhor-1e-6){o.splice(0,o.length,...t);melhor=c;mudou=true}}}
+  return o;
+}
+export async function melhorOrdem(ini,lista,fim){
+  if(lista.length<2)return[...lista];
+  if(lista.length<=50)try{
+    const r=await chama('/vroom/v0',{jobs:lista.map((s,i)=>({id:i+1,location:s.at})),vehicles:[{id:1,profile:'driving-car',start:ini,...(fim?{end:fim}:{})}]});
+    const o=r.routes[0].steps.filter(s=>s.type==='job').map(s=>lista[(s.id??s.job)-1]);
+    return[...o,...lista.filter(s=>!o.includes(s))];
+  }catch(e){if(e.fatal)throw e}
+  return ordemLocal(ini,lista,fim);
+}
+/* devolve o desenho e um trecho {km,seg} entre cada par de pontos */
+export async function caminho(pontos){
+  const linha=[],trechos=[];let aprox=false;
+  for(let i=0;i<pontos.length-1;i+=49){
+    const p=pontos.slice(i,i+50);
+    try{
+      const f=(await chama('/openrouteservice/v2/directions/driving-car/geojson',{coordinates:p,radiuses:p.map(()=>-1)})).features[0];
+      linha.push(...f.geometry.coordinates);
+      const s=f.properties.segments||[];
+      for(let k=0;k<p.length-1;k++)trechos.push({km:(s[k]?.distance||0)/1000,seg:s[k]?.duration||0});
+    }catch(e){
+      if(e.fatal)throw e;
+      aprox=true;linha.push(...p);
+      for(let k=0;k<p.length-1;k++){const km=reta(p[k],p[k+1])*1.35;trechos.push({km,seg:km/28*3600})}
+    }
+  }
+  return{linha:linha.map(([x,y])=>[+x.toFixed(5),+y.toFixed(5)]),trechos,aprox};
+}
