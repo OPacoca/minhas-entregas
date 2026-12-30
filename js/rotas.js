@@ -38,7 +38,11 @@ export async function melhorOrdem(ini,lista,fim){
   if(lista.length<=50)try{
     const r=await chama('/vroom/v0',{jobs:lista.map((s,i)=>({id:i+1,location:s.at})),vehicles:[{id:1,profile:'driving-car',start:ini,...(fim?{end:fim}:{})}]});
     const o=r.routes[0].steps.filter(s=>s.type==='job').map(s=>lista[(s.id??s.job)-1]);
-    return[...o,...lista.filter(s=>!o.includes(s))];
+    /* o serviço pode deixar alguém de fora: encaixa no ponto que menos desvia, nunca no fim por padrão */
+    for(const x of lista)if(!o.includes(x)){let m=o.length,c=Infinity;
+      for(let i=0;i<=o.length;i++){const a=i?o[i-1].at:ini,b=o[i]?.at||fim,d=reta(a,x.at)+(b?reta(x.at,b)-reta(a,b):0);if(d<c){c=d;m=i}}
+      o.splice(m,0,x)}
+    return o;
   }catch(e){if(e.fatal)throw e}
   return ordemLocal(ini,lista,fim);
 }
