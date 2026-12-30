@@ -103,7 +103,8 @@ export async function mapaDeEscolha(alvo,at,zoom){
   m.touchZoomRotate.disableRotation();m.addControl(new gl.AttributionControl({compact:true}),'top-left');
   m.addControl(new gl.NavigationControl({showCompass:false}),'top-right');
   m.once('style.load',()=>{const a=alvo.querySelector('.maplibregl-ctrl-attrib');a?.classList.remove('maplibregl-compact-show');a?.removeAttribute('open')});
-  return{centro:()=>{const c=m.getCenter();return[c.lng,c.lat]},ir:c=>m.easeTo({center:c,zoom:17}),fim:()=>m.remove()};
+  let mexeu=false;m.on('dragstart',()=>mexeu=true);
+  return{mexeu:()=>mexeu,centro:()=>{const c=m.getCenter();return[c.lng,c.lat]},ir:c=>m.easeTo({center:c,zoom:17}),fim:()=>m.remove()};
 }
 
 /* ponto azul acompanhando o GPS */

@@ -3,6 +3,8 @@ import*as R from'./rotas.js';
 import{mostrar,enquadrar,posicao}from'./mapa.js';
 import*as G from'./gravador.js';
 import{escolherLugar,cepDe}from'./busca.js';
+import{localizar}from'./lugares.js';
+import{ruasDe}from'./ruas.js';
 
 const CHAVE='entregas.v1',LOGIN=CHAVE+'.login',SESSAO=CHAVE+'.ate';
 const $=s=>document.querySelector(s);
@@ -64,14 +66,14 @@ function ir(p,voltou){
 function desenhar(){({pacotes:telaPacotes,rota:telaRota,ganhos:telaGanhos,dia:telaDia})[pagina]?.()}
 
 /* ---------- pacotes ---------- */
-function novo(texto,at){
+function novo(texto,at,fixo){
   texto=texto.trim().replace(/[.]$/,'');if(!texto)return;
   texto=texto[0].toUpperCase()+texto.slice(1);
-  S.items.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),addr:texto,val:S.cfg.val,st:'pend',...(at?{at,exato:true,fixo:true}:{})});
+  S.items.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),addr:texto,val:S.cfg.val,st:'pend',...(at?{at,exato:true,...(fixo?{fixo:true}:{})}:{})});
   if(S.run)S.run.velha=true;
   salvar();
 }
-const legenda=i=>i.st==='done'?'Entregue':i.st==='fail'?'Não entregue':i.at===null?'Não achei no mapa. Toque para corrigir':i.at&&i.cidade?'O mapa só achou a cidade. Toque para corrigir':i.at&&!i.exato?'Número aproximado no mapa':'';
+const legenda=i=>i.st==='done'?'Entregue':i.st==='fail'?'Não entregue':i.at===null?'Não achei no mapa. Toque para corrigir':i.at&&i.cidade?'O mapa só achou a cidade. Toque para corrigir':i.at&&i.duvida?(i.soBairro?`Só achei o bairro, ${esc(i.duvida)}. Toque para acertar`:`Confira: no mapa é ${esc(i.duvida)}`):'';
 function linhaParada(i,n,extra=''){
   const p=partes(i.addr),l=legenda(i),alerta=i.st==='pend'&&l;
   const bola=i.st==='done'?`<span class="num ok">${ic('ok')}</span>`:i.st==='fail'?`<span class="num nao">${ic('x')}</span>`:`<span class="num ${extra}">${n}</span>`;
@@ -107,7 +109,7 @@ function pararDitado(){if(ouvindo){ouvindo=false;ouvido='';voz?.stop()}}
 
 function folhaEndereco(i){
   abrirFolha(`<h2>${i?'Entrega':'Nova entrega'}</h2><form>
-    ${i&&i.achou&&!i.exato&&i.st==='pend'?`<p class="apoio">O mapa achou: ${esc(i.achou)}</p>`:''}
+    ${i&&i.achou&&i.duvida&&i.st==='pend'?`<p class="apoio">O mapa achou: ${esc(i.achou)}</p>`:''}
     <label class="campo"><span>Endereço</span><input id="e-addr" value="${esc(i?.addr||'')}" placeholder="Rua, número, bairro" autocomplete="off"></label>
     <label class="campo"><span>Valor que recebo</span><input id="e-val" inputmode="numeric" data-reais value="${virgula(i?i.val:S.cfg.val)}"></label>
     ${i&&i.st==='pend'?`<button type="button" class="bt" data-f="mapa" style="margin-bottom:20px">${ic('pino')}${i.fixo?'Mudar o ponto no mapa':'Achar no mapa'}</button>`:''}
@@ -119,7 +121,7 @@ function folhaEndereco(i){
     if(i){if(a!==i.addr){i.addr=a;delete i.at;delete i.achou;delete i.prev;delete i.fixo;if(S.run)S.run.velha=true}i.val=v}
     salvar();folha.close();desenhar()};
   folha.querySelectorAll('[data-f]').forEach(b=>b.onclick=async()=>{const f=b.dataset.f,txt=$('#e-addr').value.trim();folha.close();
-    if(f==='mapa'){const l=await lugarNoMapa('Achar esta entrega',txt||i.addr,txt===i.addr&&i.at&&!i.cidade?i.at:null,true);if(!l)return;i.addr=l.texto;delete i.prev;delete i.achou;delete i.fixo;delete i.at;if(l.at)Object.assign(i,{at:l.at,exato:true,cidade:false,fixo:true});if(S.run)S.run.velha=true}
+    if(f==='mapa'){const l=await lugarNoMapa('Achar esta entrega',txt||i.addr,txt===i.addr&&i.at&&!i.cidade&&!i.soBairro?i.at:null,true,i.fixo);if(!l)return;i.addr=l.texto;for(const k of['prev','achou','fixo','at','duvida','soBairro'])delete i[k];if(l.at)Object.assign(i,{at:l.at,exato:true,cidade:false,fixo:l.fixo});if(S.run)S.run.velha=true}
     if(f==='apaga'){S.items.splice(S.items.indexOf(i),1);if(S.run)S.run.velha=true}
     if(f==='volta'){i.st='pend';delete i.em}
     if(f==='agora'){S.items.splice(S.items.indexOf(i),1);const k=S.items.findIndex(x=>x.st==='pend');S.items.splice(k<0?S.items.length:k,0,i);salvar();return calcular(true)}
@@ -137,7 +139,7 @@ function folhaValor(){
 const gps=(idade=20000)=>new Promise(ok=>{if(!navigator.geolocation)return ok(null);navigator.geolocation.getCurrentPosition(p=>ok([p.coords.longitude,p.coords.latitude]),()=>ok(null),{enableHighAccuracy:true,timeout:15000,maximumAge:idade})});
 async function lugar(endereco,perto,at){
   if(at)return at;if(!endereco)return null;const k=comCidade(endereco);
-  if(!S.lugares[k]){const g=await R.achar(k,perto);if(!g||g.cidade)return null;S.lugares[k]=g.at}
+  if(!S.lugares[k]){const g=await localizar(endereco,{cidade:S.cfg.city,perto,temChave:!!S.cfg.key});if(!g||g.soBairro)return null;S.lugares[k]=g.at}
   return S.lugares[k];
 }
 /* o que já rodou no plano atual, antes de refazer a rota */
@@ -168,14 +170,15 @@ async function calcular(manter){
       const aqui=await gps();
       espera('Procurando os endereços');
       const casa=await lugar(S.cfg.home,aqui,S.cfg.homeAt),dep=S.cfg.dep?await lugar(S.cfg.depot,aqui||casa,S.cfg.depotAt):null;
-      run.ini=aqui||casa;run.casa=casa;
+      run.ini=aqui||casa;run.casa=casa;run.semDep=S.cfg.dep&&!!(S.cfg.home||S.cfg.depot)&&!(casa&&dep);
       if(!run.ini)throw new Error('Preciso saber de onde você sai. Libere a localização ou preencha o endereço de casa em Ajustes.');
       const pend=pendentes();
       for(let n=0;n<pend.length;n++){
         if(pend[n].at)continue;
         espera(`Procurando endereço ${n+1} de ${pend.length}`);
-        Object.assign(pend[n],{achou:'',exato:false,cidade:false},await R.achar(comCidade(pend[n].addr),run.ini)||{at:null});salvar();
-        await new Promise(r=>setTimeout(r,650)); /* limite do serviço por minuto */
+        const g=await localizar(pend[n].addr,{cidade:S.cfg.city,perto:run.ini,temChave:true});
+        Object.assign(pend[n],{achou:'',exato:false,cidade:false,duvida:'',soBairro:false},g||{at:null});salvar();
+        if(!g||g.online)await new Promise(r=>setTimeout(r,650)); /* limite do serviço por minuto */
       }
       espera('Montando a melhor ordem');
       const bons=pend.filter(i=>i.at&&!i.cidade),ruins=pend.filter(i=>!i.at||i.cidade),fim=S.cfg.back?casa:null;
@@ -215,6 +218,7 @@ function telaRota(){
   const semLugar=pend.filter(i=>!r.trechos[i.id]).length;
   const recados=(r.velha&&pend.length?`<div class="recado">A lista de pacotes mudou.<button class="link" data-act="ver-rota">Calcular rota de novo</button></div>`:'')
     +(r.semMapa?`<div class="recado">Sem a chave do mapa, a ordem é a que você ditou e não há tempo nem combustível.<button class="link" data-act="ajustes">Colocar a chave</button></div>`:semLugar&&!r.velha?`<div class="recado">${semLugar===1?'1 endereço ficou':semLugar+' endereços ficaram'} fora do cálculo, no fim da lista. Toque nele para corrigir.</div>`:'')
+    +(r.semDep?`<div class="recado">Não achei no mapa ${r.casa?'o depósito':'o endereço de casa'}, então a ida para buscar ficou fora da conta.<button class="link" data-act="ajustes">Confirmar em Ajustes</button></div>`:'')
     +(r.aprox?'<div class="recado">O mapa falhou em parte do caminho. Tempo e km estão estimados.</div>':'');
   const contas=r.semMapa?`<dl class="conta"><div class="total"><dt>Ganho</dt><dd class="verde">${reais(x.ganho)}</dd></div></dl>`:`<dl class="conta">
       <div><dt>Ganho com ${(q=>q===1?'1 pacote':q+' pacotes')(S.items.filter(i=>i.st!=='fail').length)}</dt><dd>${reais(x.ganho)}</dd></div>
@@ -364,9 +368,9 @@ $('#f-ajustes').addEventListener('change',async e=>{
   try{await R.achar('Amparo, SP');aviso('Chave aceita. O mapa está pronto.')}catch(x){aviso(x.message)}});
 
 /* ---------- endereço no mapa ---------- */
-async function centroDaCidade(){const k='@'+S.cfg.city;if(!S.lugares[k]){if(!S.cfg.key)return null;R.usarChave(S.cfg.key);const g=await R.achar(S.cfg.city);if(!g)return null;S.lugares[k]=g.at;salvar()}return S.lugares[k]}
-const lugarNoMapa=(titulo,texto,at,livre)=>{R.usarChave(S.cfg.key);return escolherLugar({titulo,texto,at,livre,cidade:S.cfg.city,temChave:!!S.cfg.key,perto:S.cfg.homeAt,centro:centroDaCidade,gps:()=>gps(3000)})};
-async function novaBusca(t){const l=await lugarNoMapa('Nova entrega',t,null,true);if(!l)return;novo(l.texto,l.at);telaPacotes();aviso('Entrega adicionada.')}
+async function centroDaCidade(){const k='@'+S.cfg.city;if(!S.lugares[k]){const b=await ruasDe(S.cfg.city);if(b?.centro){S.lugares[k]=b.centro;salvar();return b.centro}if(!S.cfg.key)return null;R.usarChave(S.cfg.key);const g=await R.achar(S.cfg.city);if(!g)return null;S.lugares[k]=g.at;salvar()}return S.lugares[k]}
+const lugarNoMapa=(titulo,texto,at,livre,fixo)=>{R.usarChave(S.cfg.key);return escolherLugar({titulo,texto,at,livre,fixo,cidade:S.cfg.city,temChave:!!S.cfg.key,centro:centroDaCidade,gps:()=>gps(3000)})};
+async function novaBusca(t){const l=await lugarNoMapa('Nova entrega',t,null,true);if(!l)return;novo(l.texto,l.at,l.fixo);telaPacotes();aviso('Entrega adicionada.')}
 
 /* ---------- instalar como aplicativo ---------- */
 const instalado=()=>matchMedia('(display-mode: standalone)').matches;
@@ -446,4 +450,5 @@ addEventListener('pagehide',()=>{if(S.run?.saiu)salvar()});
 
 mascara(document);trancar();preencher();history.replaceState(null,'');ir('pacotes');if(S.run?.saiu){ir('rota');ligarGravador();G.agora()}
 navigator.storage?.persist?.();
+setTimeout(()=>ruasDe(S.cfg.city),1500); /* deixa a lista de ruas pronta */
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
