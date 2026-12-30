@@ -85,7 +85,7 @@ export function escolherLugar(o){return new Promise(fim=>{
     if(!certo){const g=await localiza(x.n);if(meu!==vez)return;if(g&&!g.cidade&&(!at||g.exato)){at=g.at;certo=g.exato}}
     let longe=false;
     if(!at){longe=true;at=perto||await o.centro().catch(()=>null)||await o.gps();if(meu!==vez)return}
-    dica(certo?'Achei. '+PORTA:longe?'O mapa não conhece essa rua. Arraste o mapa até o lugar certo.':'Achei a rua, mas não o número. '+PORTA);
+    dica(certo?'Achei. '+PORTA:longe?(o.temChave?'O mapa não conhece essa rua.':'Sem a chave do mapa, não consigo achar a rua.')+' Arraste o mapa até o lugar certo.':'Achei a rua, mas não o número. '+PORTA);
     mapa=await mapaDeEscolha(d.querySelector('#b-mapa'),at||[-46.7644,-22.7011],longe?14:17).catch(()=>null);
     if(meu!==vez)return fecharMapa();
     if(!mapa)dica('O mapa não abriu. Dá para confirmar mesmo assim e acertar o pino depois.');
