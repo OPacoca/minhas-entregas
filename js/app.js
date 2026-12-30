@@ -5,6 +5,7 @@ import*as G from'./gravador.js';
 import{escolherLugar,cepDe}from'./busca.js';
 import{localizar}from'./lugares.js';
 import{ruasDe}from'./ruas.js';
+import{cor,temNome,empresaDita,conhecidas}from'./empresas.js';
 
 const CHAVE='entregas.v1',LOGIN=CHAVE+'.login',SESSAO=CHAVE+'.ate';
 const $=s=>document.querySelector(s);
@@ -77,10 +78,14 @@ function novo(texto,at,fixo,prec,mais){
 }
 const legenda=i=>i.st==='done'?'Entregue':i.st==='fail'?'Não entregue':i.at===null?'Não achei no mapa. Toque para corrigir':i.at&&i.cidade?'O mapa só achou a cidade. Toque para corrigir':i.at&&i.duvida?(i.soBairro?`Só achei o bairro, ${esc(i.duvida)}. Toque para acertar`:`Confira: no mapa é ${esc(i.duvida)}`):i.at&&!i.fixo&&i.prec==='rua'?'Só a rua. Não achei esse número':i.at&&!i.fixo&&i.prec==='perto'?'Aproximado pelos números vizinhos':'';
 const certeza=i=>i.fixo?'Ponto marcado por você':i.prec==='numero'?'Casa localizada':'';
+/* selo da empresa, para saber em qual aplicativo dar baixa */
+const selo=n=>temNome(n)?`<span class="empresa" style="--c:${cor(n,S.cfg.valores)}">${esc(n)}</span>`:'';
+const porEmpresa=l=>{const m=new Map();for(const i of l)if(temNome(i.tipo??i.t)){const k=i.tipo??i.t,x=m.get(k)||{n:0,v:0};x.n++;x.v+=i.val??i.v;m.set(k,x)}return[...m]};
+const rotulo=x=>`${esc(x.n)}${x.v?` <b>${reais(x.v)}</b>`:''}`;
 function linhaParada(i,n,extra=''){
   const p=partes(i.addr),l=legenda(i),alerta=i.st==='pend'&&l;
   const bola=i.st==='done'?`<span class="num ok">${ic('ok')}</span>`:i.st==='fail'?`<span class="num nao">${ic('x')}</span>`:`<span class="num ${extra}">${n}</span>`;
-  return`<li class="${i.st==='pend'?'':'feita'}">${bola}<button class="par" data-act="abrir" data-id="${i.id}"><span><span class="rua">${esc(p.rua)}${p.n?', '+esc(p.n):''}</span>${i.comp?`<small class="comp">${esc(i.comp)}</small>`:''}${p.bairro?`<small>${esc(p.bairro)}</small>`:''}${l?`<small class="${alerta?'aviso':''}">${l}</small>`:i.st==='pend'&&certeza(i)?`<small class="verde">${certeza(i)}</small>`:''}</span><span class="lado">${i.prev&&i.st==='pend'&&pagina==='rota'?`${hora(i.prev)}<small>${reais(i.val)}</small>`:`${reais(i.val)}${i.tipo&&S.cfg.valores.length>1?`<small>${esc(i.tipo)}</small>`:''}`}</span></button></li>`;
+  return`<li class="${i.st==='pend'?'':'feita'}">${bola}<button class="par" data-act="abrir" data-id="${i.id}"><span><span class="rua">${esc(p.rua)}${p.n?', '+esc(p.n):''}</span>${selo(i.tipo)}${i.comp?`<small class="comp">${esc(i.comp)}</small>`:''}${p.bairro?`<small>${esc(p.bairro)}</small>`:''}${l?`<small class="${alerta?'aviso':''}">${l}</small>`:i.st==='pend'&&certeza(i)?`<small class="verde">${certeza(i)}</small>`:''}</span><span class="lado">${i.prev&&i.st==='pend'&&pagina==='rota'?`${hora(i.prev)}<small>${reais(i.val)}</small>`:reais(i.val)}</span></button></li>`;
 }
 let ouvindo=false,ouvido='',convite=null;
 function telaPacotes(){
@@ -91,19 +96,25 @@ function telaPacotes(){
       ${n?`<div><div class="soma">${reais(soma(S.items.filter(i=>i.st!=='fail'),i=>i.val))}</div><p class="apoio" style="text-align:right">${n} ${n===1?'pacote':'pacotes'}</p></div>`:''}</div>
     ${falta?`<div class="recado">${falta}<button class="link" data-act="ajustes">Abrir ajustes</button></div>`:''}
     ${!falta&&convite&&!S.semConvite?`<div class="recado">Instale o app para abrir direto pela tela inicial, sem a barra do Chrome.<div class="dupla"><button class="link" data-act="instalar">Instalar</button><button class="link" data-act="depois">Agora não</button></div></div>`:''}
+    ${porEmpresa(S.items).length>1?`<p class="contagem">${porEmpresa(S.items).map(([k,x])=>`<span>${selo(k)} ${x.n}</span>`).join('')}</p>`:''}
     <div class="ditado ${ouvindo?'ouvindo':''}">
-      <p class="fala ${ouvido?'':'vazia'}" id="fala">${ouvido?esc(ouvido):ouvindo?'Pode falar. Um endereço por vez.':'Pegue um pacote e fale o endereço: rua, número e bairro. Se tiver, fale também apartamento, bloco ou fundos.'}</p>
+      <p class="fala ${ouvido?'':'vazia'}" id="fala">${ouvido?esc(ouvido):ouvindo?(temNome(S.cfg.tipo)?`Pode falar os endereços da ${esc(S.cfg.tipo)}. Para trocar, diga “usar” e o nome da empresa.`:'Pode falar. Um endereço por vez.'):'Pegue um pacote e fale o endereço: rua, número e bairro. Se tiver, fale também apartamento, bloco ou fundos.'}</p>
       <div class="acoes"><button class="bt faixa" data-act="ditar">${ouvindo?ic('parar')+'Parar':ic('mic')+'Ditar endereços'}</button><button class="bt liso" data-act="digitar" aria-label="Digitar endereço">${ic('teclado')}</button></div>
-      ${S.cfg.valores.length>1?`<div class="valor-lista"><span>Valor dos próximos</span><div class="chips">${S.cfg.valores.map((x,k)=>`<button data-act="usar-valor" data-k="${k}" aria-pressed="${x.v===S.cfg.val&&x.n===S.cfg.tipo}">${esc(x.n)} <b>${reais(x.v)}</b></button>`).join('')}</div></div>`:`<button class="valor" data-act="valor"><span>Recebo por pacote</span><b>${reais(S.cfg.val)}</b></button>`}
+      ${S.cfg.valores.length>1?`<div class="valor-lista"><span>Próximos pacotes são da</span><div class="chips">${S.cfg.valores.map((x,k)=>`<button data-act="usar-valor" data-k="${k}" style="--c:${cor(x.n,S.cfg.valores)}" aria-pressed="${x.n===S.cfg.tipo}">${rotulo(x)}</button>`).join('')}</div></div>`:`<button class="valor" data-act="valor"><span>Recebo por pacote</span><b>${reais(S.cfg.val)}</b></button>`}
     </div>
     ${n?`<ol class="paradas">${S.items.map((i,k)=>linhaParada(i,k+1)).join('')}</ol>${n>1&&!S.run?.saiu?'<button class="link vermelho" data-act="limpar-lista">Apagar todos os pacotes</button>':''}`:''}
     ${pend?`<div class="fixo"><button class="bt azul" data-act="ver-rota">${ic('rota')}Ver rota com ${pend} ${pend===1?'entrega':'entregas'}</button></div>`:''}`;
 }
+function usarEmpresa(n){let x=S.cfg.valores.find(x=>x.n===n);const nova=!x;
+  if(nova){x={n,v:S.cfg.val};if(S.cfg.valores.length===1&&S.cfg.valores[0].n==='Pacote')S.cfg.valores=[];S.cfg.valores.push(x)}
+  S.cfg.val=x.v;S.cfg.tipo=x.n;salvar();aviso(nova?`${n} criada com ${reais(x.v)} por pacote. Confira o valor em Ajustes.`:`Agora: pacotes da ${n}.`)}
 const Voz=window.SpeechRecognition||window.webkitSpeechRecognition;let voz;
 function escutar(){
   let pegou=false;voz=new Voz();voz.lang='pt-BR';voz.interimResults=true;
   voz.onresult=e=>{const r=e.results[e.results.length-1];ouvido=r[0].transcript;const f=$('#fala');if(f){f.textContent=ouvido;f.classList.remove('vazia')}
     if(r.isFinal&&!pegou&&ouvido.trim()){pegou=true;const cep=cepDe(ouvido);if(cep){pararDitado();return novaBusca(cep)}
+      const em=empresaDita(ouvido,S.cfg.valores);
+      if(em){navigator.vibrate?.(em.erro?300:[60,60,60]);if(em.erro!==undefined)aviso(`Não conheço a empresa “${em.erro}”. Cadastre em Ajustes ou toque no botão dela.`);else{usarEmpresa(em.n);if(em.resto)novo(em.resto)}ouvido='';return telaPacotes()}
       const so=soComplemento(ouvido),ult=S.items.findLast(i=>i.st==='pend');
       if(so&&ult){ult.comp=[ult.comp,so].filter(Boolean).join(', ');salvar();aviso('Complemento colocado na última entrega: '+so)}else novo(ouvido);navigator.vibrate?.(80);telaPacotes()}};
   voz.onerror=e=>{const m={'not-allowed':'Libere o microfone para este site nas permissões do Chrome.','service-not-allowed':'O ditado está bloqueado neste navegador. Use o Chrome.','audio-capture':'Não encontrei o microfone.',network:'O ditado precisa de internet.'}[e.error];if(m){ouvindo=false;aviso(m)}};
@@ -134,9 +145,9 @@ function folhaEndereco(i){
     salvar();desenhar()});
 }
 /* valor do pacote: botões com os valores de Ajustes, ou digita outro */
-const campoValor=(val,tipo)=>{const l=S.cfg.valores,qual=l.findIndex(x=>x.v===val&&(x.n===tipo||!tipo)),k=qual<0?l.findIndex(x=>x.v===val):qual,solto=!l.length||k<0;
-  return`<div class="campo"><span>Valor do pacote</span>${l.length?`<div class="chips">${l.map((x,i)=>`<button type="button" data-act="por-valor" data-k="${i}" aria-pressed="${i===k}">${esc(x.n)} <b>${reais(x.v)}</b></button>`).join('')}<button type="button" data-act="outro-valor" aria-pressed="${solto}">Outro</button></div>`:''}<input inputmode="numeric" enterkeyhint="done" data-reais data-valor data-tipo="${esc(l[k]?.n||'')}" value="${virgula(val)}" aria-label="Outro valor" ${solto?'':'hidden'}></div>`};
-function leValor(raiz){const e=raiz.querySelector('[data-valor]'),val=numero(e.value),x=S.cfg.valores.find(x=>x.n===e.dataset.tipo&&x.v===val)||S.cfg.valores.find(x=>x.v===val);return{val,tipo:x?.n||''}}
+const campoValor=(val,tipo)=>{const l=S.cfg.valores,k=tipo?l.findIndex(x=>x.n===tipo):l.findIndex(x=>x.v===val),igual=k>=0&&l[k].v===val;
+  return`<div class="campo"><span>${l.some(x=>temNome(x.n))?'Empresa':'Valor do pacote'}</span>${l.length?`<div class="chips">${l.map((x,i)=>`<button type="button" data-act="por-valor" data-k="${i}" style="--c:${cor(x.n,l)}" aria-pressed="${i===k}">${rotulo(x)}</button>`).join('')}</div>${igual?'<button type="button" class="link" data-act="outro-valor">Este pacote paga outro valor</button>':''}`:''}<input inputmode="numeric" enterkeyhint="done" data-reais data-valor data-tipo="${esc(tipo||l[k]?.n||'')}" value="${virgula(val)}" aria-label="Valor deste pacote" ${igual?'hidden':''}></div>`};
+const leValor=raiz=>{const e=raiz.querySelector('[data-valor]');return{val:numero(e.value),tipo:e.dataset.tipo}};
 function folhaValor(){
   abrirFolha(`<h2>Quanto recebo por pacote</h2><form><label class="campo"><span>Valor</span><input id="v-val" inputmode="numeric" data-reais value="${S.cfg.val?virgula(S.cfg.val):''}"><small>Vale para os próximos. Paga valores diferentes? Cadastre todos em Ajustes.</small></label>
     <div class="passos"><button class="bt faixa">Usar nos próximos</button>${pendentes().length?`<button class="bt" value="todos">Usar também nos ${pendentes().length} da lista</button>`:''}</div></form>`);
@@ -192,7 +203,9 @@ async function calcular(manter){
       }
       espera('Montando a melhor ordem');
       const bons=pend.filter(i=>i.at&&!i.cidade),ruins=pend.filter(i=>!i.at||i.cidade),fim=S.cfg.back?casa:null;
-      const ordem=manter===true?bons:await R.melhorOrdem(run.ini,bons,fim);
+      let ordem=manter===true?bons:await R.melhorOrdem(run.ini,bons,fim);
+      /* pacotes da mesma casa ficam seguidos */
+      if(manter!==true){const falta=[...ordem];ordem=[];while(falta.length){const x=falta.shift();ordem.push(x);for(let k=0;k<falta.length;)if(R.reta(falta[k].at,x.at)<.012)ordem.push(falta.splice(k,1)[0]);else k++}}
       if(ordem.length){
         const c=await R.caminho([run.ini,...ordem.map(i=>i.at),...(fim?[fim]:[])]);
         ordem.forEach((i,k)=>run.trechos[i.id]=c.trechos[k]);
@@ -220,6 +233,9 @@ function numeros(){
   const seg=soma(falta,i=>r.trechos[i.id].seg)+volta.seg+falta.length*S.cfg.stop*60;
   return{km:ja.km+kmFalta,kmFalta,seg,custo,dep,ganho,feito,limpo:ganho-custo-dep,ja};
 }
+/* outros pacotes para a mesma casa, para não ir embora sem entregar */
+function juntos(a,pend){const p=partes(a.addr),o=pend.filter(i=>i!==a&&(i.at&&a.at&&a.prec!=='rua'&&i.prec!=='rua'?R.reta(i.at,a.at)<.012:i.addr===a.addr)&&partes(i.addr).n===p.n);
+  return o.length?`<div class="recado"><strong>Tem mais ${o.length===1?'1 pacote':o.length+' pacotes'} nesta casa.</strong> ${o.map(i=>`${selo(i.tipo)}${i.comp?' '+esc(i.comp):''}`).join(' ')}</div>`:''}
 /* quantos endereços estão na porta, para saber no que confiar */
 function confianca(){const p=pendentes(),b=p.filter(i=>i.fixo||i.prec==='numero').length;if(!p.some(i=>i.prec||i.fixo))return'';
   return b===p.length?`<p class="confia verde">${ic('ok')}${b===1?'Casa localizada':`As ${b} casas foram localizadas`} pelo número</p>`:`<p class="confia">${ic('alerta')}${b} de ${p.length} ${b===1?'casa localizada':'casas localizadas'}. As outras estão marcadas na lista.</p>`}
@@ -248,10 +264,12 @@ function telaRota(){
   else if(atual){
     const p=partes(atual.addr),modo=r.veh==='carro'?'driving':'two-wheeler';
     el.innerHTML=`${recados}<div class="andamento"><span>${feitos} de ${S.items.length} entregues</span><span class="verde">${reais(x.feito)}</span></div><div class="trilho"><i style="width:${(S.items.length-pend.length)/S.items.length*100}%"></i></div>
+    ${temNome(atual.tipo)?`<div class="faixa-empresa" style="--c:${cor(atual.tipo,S.cfg.valores)}"><span>Pacote da</span><strong>${esc(atual.tipo)}</strong></div>`:''}
     <div class="placa"><div><span class="rua">${esc(p.rua)}</span><span class="n">${esc(p.n)}</span>${p.bairro||legenda(atual)?`<span class="bairro">${esc(p.bairro||legenda(atual))}</span>`:''}${atual.comp?`<span class="comp">${esc(atual.comp)}</span>`:''}</div></div>
+    ${juntos(atual,pend)}
     <div class="passos"><a class="bt faixa" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${encodeURIComponent(atual.fixo?atual.at[1]+','+atual.at[0]:comCidade(atual.addr))}">${ic('navegar')}Abrir no Google Maps</a>
       ${!atual.fixo&&atual.prec==='numero'?`<a class="link meio" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${atual.at[1]},${atual.at[0]}">O Google errou a casa? Ir pelo ponto do IBGE</a>`:''}
-      <button class="bt verdao" data-act="entreguei" data-id="${atual.id}">${ic('ok')}Entreguei, ${reais(atual.val)}</button>
+      <button class="bt verdao" data-act="entreguei" data-id="${atual.id}">${ic('ok')}${temNome(atual.tipo)?`Entreguei e dei baixa na ${esc(atual.tipo)}`:`Entreguei, ${reais(atual.val)}`}</button>
       <button class="bt perigo" data-act="nao-deu" data-id="${atual.id}">Não consegui entregar</button></div>
     <p class="gravando" id="ao-vivo">${aoVivo()}</p>
     ${r.semMapa?'':`<p style="margin-bottom:18px"><strong>Faltam ${tempo(x.seg)} e ${quilometros(x.kmFalta)}.</strong> Termina às ${hora(Date.now()+x.seg*1000)}.</p>`}
@@ -300,6 +318,7 @@ async function encerrar(){
 
 /* ---------- um dia guardado ---------- */
 let diaAberto=null,sim={};
+const divisao=l=>porEmpresa((l||[]).filter(i=>!i.falhou)).map(([k,x])=>`<div><dt>${selo(k)} ${x.n} ${x.n===1?'entrega':'entregas'}</dt><dd>${reais(x.v)}</dd></div>`).join('');
 const troca=(ato,atual)=>`<div class="troca" role="group">${['moto','carro'].map(v=>`<button data-act="${ato}" data-v="${v}" aria-pressed="${atual===v}">${ic(v)}${v==='moto'?'Moto':'Carro'}</button>`).join('')}</div>`;
 function telaDia(soConta){
   const d=todosOsDias().find(x=>x.date===diaAberto),el=$('#dia-txt');if(!d)return ir('ganhos');
@@ -310,7 +329,7 @@ function telaDia(soConta){
   const y=scrollY;
   el.innerHTML=`<div class="topo"><div><h1>${porExtenso(d.date)}</h1><p class="apoio">${dia(d.date).toLocaleDateString('pt-BR',{weekday:'long'})}${d.aberto?', em andamento':''}</p></div><div><div class="soma">${d.n}</div><p class="apoio" style="text-align:right">${d.n===1?'entrega':'entregas'}</p></div></div>
   ${seg>60?`<p style="margin-bottom:14px">Das ${hora(ini)} às ${hora(fim)}. <strong>${tempo(seg)} na rua, ${reais(limpo/(seg/3600))} limpos por hora.</strong></p>`:''}
-  <dl class="conta"><div><dt>Ganho</dt><dd>${reais(d.earned)}</dd></div>
+  <dl class="conta">${divisao(d.list)}<div><dt>Ganho</dt><dd>${reais(d.earned)}</dd></div>
     ${temRota?`<div><dt>Entregas${veh?` de ${veh}`:''}, ${quilometros(km)}</dt><dd>− ${reais(real.rota)}</dd></div>${dep?`<div><dt>Depósito${pick?` de ${pick}`:''}, ${quilometros(dep)}</dt><dd>− ${reais(real.busca)}</dd></div>`:''}`:`<div><dt>Combustível</dt><dd>− ${reais(gas)}</dd></div>`}
     <div class="total"><dt>Limpo</dt><dd class="${limpo<0?'vermelho':'verde'}">${reais(limpo)}</dd></div></dl>
   ${rotas.some(r=>r.plano!=null)?`<p class="compara">Você rodou <strong>${quilometros(km)}</strong> nas entregas. O calculado era ${quilometros(soma(rotas,r=>r.plano??r.km))}.${soma(rotas,r=>r.est||0)>.1?` <span class="apoio">${quilometros(soma(rotas,r=>r.est||0))} foram completados pelo mapa, com o app fechado ou em segundo plano.</span>`:''}</p>`:''}
@@ -318,7 +337,7 @@ function telaDia(soConta){
     <p class="apoio">Entregar de</p>${troca('sim-veh',sim.veh||veh)}${dep?`<p class="apoio">Buscar no depósito de</p>${troca('sim-pick',sim.pick||pick)}`:''}
     <p class="resposta" role="status">${mexeu?`Limpo seria <strong>${reais(lim)}</strong>.<br>${Math.abs(dif)<.01?'Daria o mesmo que você fez.':`<strong class="${dif<0?'vermelho':'verde'}">${reais(Math.abs(dif))} a ${dif<0?'menos':'mais'}</strong> do que você fez.`}`:'Foi assim que você fez. Troque o veículo para comparar.'}</p>
     <p class="apoio">Com os preços desse dia: moto ${p.moto.kml.toLocaleString('pt-BR')} km/l a ${reais(p.moto.price)}, carro ${p.carro.kml.toLocaleString('pt-BR')} km/l a ${reais(p.carro.price)}. A conta é só de combustível.</p></section>`:'<p class="apoio" style="margin-bottom:18px">Esse dia foi guardado sem a rota, então não dá para mostrar o mapa nem comparar veículos.</p>'}
-  <h2>Paradas</h2><ol class="paradas">${(d.list||[]).map((i,k)=>{const q=partes(i.a);return`<li><span class="num ${i.falhou?'nao':''}">${i.falhou?ic('x'):k+1}</span><div class="par"><span><span class="rua">${esc(q.rua)}${q.n?', '+esc(q.n):''}</span><small>${[esc(i.c||''),esc(q.bairro),i.falhou?'Não entregue':''].filter(Boolean).join(', ')}</small></span><span class="lado">${i.em?hora(i.em):''}${i.falhou?'':i.em?`<small>${reais(i.v)}</small>`:reais(i.v)}</span></div></li>`}).join('')}</ol>
+  <h2>Paradas</h2><ol class="paradas">${(d.list||[]).map((i,k)=>{const q=partes(i.a);return`<li><span class="num ${i.falhou?'nao':''}">${i.falhou?ic('x'):k+1}</span><div class="par"><span><span class="rua">${esc(q.rua)}${q.n?', '+esc(q.n):''}</span>${selo(i.t)}<small>${[esc(i.c||''),esc(q.bairro),i.falhou?'Não entregue':''].filter(Boolean).join(', ')}</small></span><span class="lado">${i.em?hora(i.em):''}${i.falhou?'':i.em?`<small>${reais(i.v)}</small>`:reais(i.v)}</span></div></li>`}).join('')}</ol>
   ${d.aberto?'':'<button class="link vermelho" data-act="apagar-dia">Apagar este dia</button>'}`;
   if(soConta)return scrollTo(0,y);
   const linhas=rotas.flatMap(r=>r.linha).map(decodifica).filter(l=>l.length>1),cx=$('#dia-mapa');cx.hidden=!linhas.length;
@@ -331,8 +350,8 @@ let mostraDias=30;
 function telaGanhos(){
   const hoje=iso(),dias=todosOsDias();
   const lotes={};
-  const por=d=>{const p=periodo(d,S.cfg);return lotes[p.de]??={...p,v:0,n:0}};
-  por(hoje);dias.forEach(d=>{const p=por(d.date);p.v+=d.earned;p.n+=d.n});
+  const por=d=>{const p=periodo(d,S.cfg);return lotes[p.de]??={...p,v:0,n:0,l:[]}};
+  por(hoje);dias.forEach(d=>{const p=por(d.date);p.v+=d.earned;p.n+=d.n;p.l.push(...(d.list||[]))});
   const todos=Object.values(lotes).sort((a,b)=>a.paga.localeCompare(b.paga)),chega=todos.filter(p=>!S.pagos[p.de]&&(p.v>0||p.ate>=hoje));
   const prox=chega[0],resto=chega.slice(1),pagos=todos.filter(p=>S.pagos[p.de]).reverse();
   const quando=p=>{const n=Math.round((dia(p.paga)-dia(hoje))/864e5);return n===0?'cai hoje':n===1?'cai amanhã':n>1?`em ${n} dias`:n===-1?'era ontem':`há ${-n} dias`};
@@ -345,6 +364,7 @@ function telaGanhos(){
   $('#pg-ganhos').innerHTML=`<div class="topo"><h1>Ganhos</h1></div>
   ${prox?`<section class="holerite"><div class="quando"><span>Pagamento de ${porExtenso(prox.paga)}</span><span class="${prox.paga<hoje?'vermelho':''}">${quando(prox)}</span></div>
     <p class="quanto">${reais(prox.v)}</p><p class="apoio">${prox.n} ${prox.n===1?'entrega':'entregas'} de ${faixa(prox)}</p>
+    ${divisao(prox.l)?`<dl class="conta sub">${divisao(prox.l)}</dl>`:''}
     ${receber(prox)?`<button class="bt verdao" data-act="recebi" data-p="${prox.de}">${ic('ok')}Já recebi</button>`:''}</section>`:''}
   ${resto.map(p=>`<div class="lote"><div><p class="d">Pagamento de ${porExtenso(p.paga)}</p><p class="apoio">${p.n} ${p.n===1?'entrega':'entregas'} de ${faixa(p)}</p></div><div class="v">${reais(p.v)}${receber(p)?`<br><button class="link" data-act="recebi" data-p="${p.de}">Já recebi</button>`:''}</div></div>`).join('')}
   <div class="sec"><h2>Este mês</h2></div>
@@ -361,10 +381,11 @@ function preencher(){
   for(const k of['dep','back'])$('#c-'+k).checked=S.cfg[k];
   for(const v of VEI){$(`#${v}-kml`).value=String(S.cfg[v].kml).replace('.',',');$(`#${v}-price`).value=virgula(S.cfg[v].price);$(`#${v}-fuel`).value=S.cfg[v].fuel}
   for(const k of['home','depot'])$('#c-'+k).innerHTML=S.cfg[k]?`<span><strong>${esc(S.cfg[k])}</strong><small class="${S.cfg[k+'At']?'verde':'aviso'}">${S.cfg[k+'At']?'Confirmado no mapa':'Toque para confirmar no mapa'}</small></span>${ic('pino')}`:`<span>${k==='home'?'Procurar o endereço de casa':'Procurar o endereço do depósito'}</span>${ic('lupa')}`;
+  $('#sugestoes').innerHTML=conhecidas.filter(n=>!S.cfg.valores.some(x=>x.n===n)).map(n=>`<button type="button" data-act="mais-valor" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('');
   $('#valores').innerHTML=S.cfg.valores.map(linhaValor).join('')||linhaValor({n:'',v:0});mascara($('#valores'));
   telaInstalar();explica();
 }
-const linhaValor=x=>`<div class="linha-valor"><input data-nome value="${esc(x.n)}" placeholder="Nome, ex.: Shopee" aria-label="Nome do valor" enterkeyhint="done" autocomplete="off"><input data-reais inputmode="numeric" enterkeyhint="done" value="${x.v?virgula(x.v):''}" placeholder="0,00" aria-label="Valor em reais"><button type="button" class="redondo" data-act="tira-valor" aria-label="Tirar este valor">${ic('x')}</button></div>`;
+const linhaValor=x=>`<div class="linha-valor" data-o="${esc(x.n)}" data-v="${x.v}"><input data-nome value="${esc(x.n)}" placeholder="Nome da empresa" aria-label="Nome da empresa" enterkeyhint="done" autocomplete="off"><input data-reais inputmode="numeric" enterkeyhint="done" value="${x.v?virgula(x.v):''}" placeholder="0,00" aria-label="Valor em reais"><button type="button" class="redondo" data-act="tira-valor" aria-label="Tirar este valor">${ic('x')}</button></div>`;
 const lerInt=k=>Math.max(k==='stop'?0:1,Math.min(k==='stop'?60:k==='cut'?27:31,Math.round(numero($('#c-'+k).value))));
 function explica(){const c={cut:lerInt('cut'),pay1:lerInt('pay1'),pay2:lerInt('pay2')},h=new Date(),a=periodo(iso(new Date(h.getFullYear(),h.getMonth(),1)),c),b=periodo(iso(new Date(h.getFullYear(),h.getMonth()+1,0)),c);
   $('#pay-txt').textContent=`Neste mês: entregas de ${faixa(a)} caem em ${porExtenso(a.paga)}, e de ${faixa(b)} caem em ${porExtenso(b.paga)}.`}
@@ -373,7 +394,13 @@ for(const k of['cut','pay1','pay2'])$('#c-'+k).addEventListener('input',explica)
 function lerAjustes(){const c=S.cfg,antes=JSON.stringify(c),rota=[c.use,c.pick,c.dep,c.back,c.key,c.city].join();
   for(const k of TXT)c[k]=$('#c-'+k).value.trim();for(const k of INT)c[k]=lerInt(k);
   for(const k of['dep','back'])c[k]=$('#c-'+k).checked;
-  c.valores=[...document.querySelectorAll('#valores .linha-valor')].map((l,k)=>({n:l.querySelector('[data-nome]').value.trim()||'Valor '+(k+1),v:numero(l.querySelector('[data-reais]').value)})).filter(x=>x.v>0);
+  c.valores=[...document.querySelectorAll('#valores .linha-valor')].map((l,k)=>({o:l.dataset.o,ov:+l.dataset.v,n:l.querySelector('[data-nome]').value.trim(),v:numero(l.querySelector('[data-reais]').value)})).filter(x=>x.n||x.v>0).map((x,k)=>{
+    x.n=x.n||'Valor '+(k+1);
+    /* mudou o nome ou o preço: acerta os pacotes que já estão na lista */
+    if(x.o&&(x.o!==x.n||x.ov!==x.v))for(const i of S.items)if(i.tipo===x.o){if(i.val===x.ov)i.val=x.v;i.tipo=x.n}
+    if(x.o&&c.tipo===x.o){c.tipo=x.n;c.val=x.v}
+    return{n:x.n,v:x.v}});
+  document.querySelectorAll('#valores .linha-valor').forEach(l=>{const n=l.querySelector('[data-nome]').value.trim();if(n){l.dataset.o=n;l.dataset.v=numero(l.querySelector('[data-reais]').value)}});
   if(c.valores.length&&!c.valores.some(x=>x.v===c.val&&x.n===c.tipo)){const x=c.valores.find(x=>x.n===c.tipo)||c.valores[0];c.val=x.v;c.tipo=x.n}
   for(const v of VEI)c[v]={kml:numero($(`#${v}-kml`).value),price:numero($(`#${v}-price`).value),fuel:$(`#${v}-fuel`).value};
   if(JSON.stringify(c)===antes)return false;
@@ -417,10 +444,11 @@ const FAZ={
   dia(b){diaAberto=b.dataset.d;sim={};ir('dia')},'mais-dias'(){mostraDias+=60;const y=scrollY;telaGanhos();scrollTo(0,y)},
   'sim-veh'(b){sim.veh=b.dataset.v;telaDia(true)},'sim-pick'(b){sim.pick=b.dataset.v;telaDia(true)},
   async 'apagar-dia'(){const d=diaAberto;if(!await perguntar('Apagar este dia?',`As entregas e os valores de ${porExtenso(d)} somem dos seus ganhos. Não dá para desfazer.`,'Apagar dia',true))return;S.days=S.days.filter(x=>x.date!==d);salvar();ir('ganhos');aviso('Dia apagado.')},
-  'por-valor'(b){const x=S.cfg.valores[b.dataset.k],e=b.closest('.campo').querySelector('[data-valor]');e.value=virgula(x.v);e.dataset.tipo=x.n;e.hidden=true;b.parentNode.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b))},
-  'outro-valor'(b){const e=b.closest('.campo').querySelector('[data-valor]');b.parentNode.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));e.hidden=false;e.dataset.tipo='';e.focus()},
-  'usar-valor'(b){const x=S.cfg.valores[b.dataset.k];S.cfg.val=x.v;S.cfg.tipo=x.n;salvar();document.querySelectorAll('.valor-lista button').forEach(q=>q.setAttribute('aria-pressed',q===b))},
-  'mais-valor'(){$('#valores').insertAdjacentHTML('beforeend',linhaValor({n:'',v:0}));mascara($('#valores'));$('#valores').lastElementChild.querySelector('input').focus()},
+  'por-valor'(b){const x=S.cfg.valores[b.dataset.k],e=b.closest('.campo').querySelector('[data-valor]');e.value=virgula(x.v);e.dataset.tipo=x.n;b.parentNode.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b))},
+  'outro-valor'(b){const e=b.parentNode.querySelector('[data-valor]');b.remove();e.hidden=false;e.focus()},
+  'usar-valor'(b){const x=S.cfg.valores[b.dataset.k];S.cfg.val=x.v;S.cfg.tipo=x.n;salvar();const y=scrollY;telaPacotes();scrollTo(0,y)},
+  'mais-valor'(b){const n=b.dataset.n||'',u=$('#valores').lastElementChild;if(u&&!u.querySelector('[data-nome]').value&&!u.querySelector('[data-reais]').value)u.remove();
+    $('#valores').insertAdjacentHTML('beforeend',linhaValor({n:'',v:0}));mascara($('#valores'));const l=$('#valores').lastElementChild;l.querySelector('[data-nome]').value=n;if(n){b.remove();lerAjustes()}l.querySelector(n?'[data-reais]':'[data-nome]').focus()},
   'tira-valor'(b){b.closest('.linha-valor').remove();if(!$('#valores').children.length)$('#valores').innerHTML=linhaValor({n:'',v:0});mascara($('#valores'));if(lerAjustes())aviso('Salvo.')},
   async 'limpar-lista'(){if(!await perguntar('Apagar todos os pacotes?',`Os ${S.items.length} pacotes da lista somem. Seus ganhos guardados não mudam.`,'Apagar pacotes',true))return;S.items=[];S.run=null;G.parar();salvar();desenhar();aviso('Lista apagada.')},
   'excluir-rota'(){const f=S.items.filter(i=>i.st==='done').length;

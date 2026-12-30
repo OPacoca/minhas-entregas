@@ -12,6 +12,7 @@ App de celular para entregas: dita os endereços, monta a rota e controla os gan
 - `js/mapa.js`: mapa (MapLibre + OpenFreeMap)
 - `js/busca.js`: procurar endereço por rua ou CEP e acertar o pino
 - `js/gravador.js`: grava o caminho real pelo GPS
+- `js/empresas.js`: empresas, cores e troca por voz
 - `js/contas.js`: dinheiro, datas e períodos de pagamento
 - `sw.js`: abre o app sem internet
 
