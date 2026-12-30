@@ -60,8 +60,8 @@ button{cursor:pointer}
 /* lista de paradas: a faixa tracejada liga uma parada na outra */
 .paradas{list-style:none;margin:0;padding:0;position:relative}
 .paradas li{position:relative;display:flex;gap:14px;align-items:flex-start}
-.paradas li:not(:last-child)::before{content:"";position:absolute;left:15px;top:38px;bottom:-4px;width:3px;background:repeating-linear-gradient(var(--linha) 0 8px,transparent 8px 14px)}
-.num{flex:none;width:33px;height:33px;margin-top:6px;border-radius:50%;display:grid;place-items:center;background:var(--placa);color:#fff;font-weight:800;font-size:15px;line-height:1;padding-top:2px}
+.paradas li:not(:last-child)::before{content:"";position:absolute;left:20px;top:40px;bottom:-4px;width:3px;background:repeating-linear-gradient(var(--linha) 0 8px,transparent 8px 14px)}
+.num{flex:none;min-width:42px;height:32px;padding:0 5px;margin-top:5px;border-radius:8px;display:grid;place-items:center;background:var(--placa);color:#fff;font-weight:800;font-size:15px;line-height:1;padding-top:3px}
 .num .ic{width:17px;height:17px;stroke-width:3;margin-top:-2px}
 .num.cinza{background:#8b99ab}.num.ok{background:var(--verde)}.num.nao{background:var(--vermelho)}.num.prox{background:var(--faixa);color:#1d1700}
 .par{flex:1;min-width:0;display:flex;justify-content:space-between;gap:12px;padding:8px 0 16px;border:0;background:none;text-align:left}
@@ -270,3 +270,21 @@ dialog.cheia>*{max-width:560px;margin-left:auto;margin-right:auto}
 .valor-lista .chips button{min-height:52px;font-size:18px;padding:12px 18px 8px;border-radius:12px;border-width:2px}
 .recado .empresa{margin:0 2px}
 .conta.sub{background:none;padding:0;margin:14px 0 0}
+
+/* números da bag */
+.etq{flex:none;min-width:66px;padding:10px 8px 5px;border-radius:8px;background:var(--faixa);color:#1d1700;font-weight:800;font-size:28px;line-height:1;text-align:center;letter-spacing:-.02em}
+.faixa-empresa{align-items:center;padding:8px 14px 8px 8px}
+.faixa-empresa span,.faixa-empresa strong{padding-top:4px}
+.troca.tres{grid-template-columns:repeat(3,1fr);margin:0 0 12px}
+.dica{font-size:17px;font-weight:600;margin-bottom:12px}
+#pg-separar{padding-top:0;padding-bottom:calc(var(--barra) + var(--fundo) + 100px)}
+#pg-separar .cab{padding-left:0;margin-left:-10px}
+.etiquetas{list-style:none;margin:0;padding:0}
+.etiquetas button{display:flex;align-items:center;gap:14px;width:100%;padding:12px 0;border:0;border-bottom:1px solid var(--linha);background:none;text-align:left}
+.etiquetas button>span{flex:1;min-width:0}
+.etiquetas .rua{display:block;font-weight:700;font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+.etiquetas small{display:block;color:var(--apoio);font-size:14px}
+.etiquetas i{flex:none;width:34px;height:34px;border:2px solid #9fadbf;border-radius:50%;display:grid;place-items:center;color:transparent}
+.etiquetas [aria-pressed=true] i{background:var(--verde);border-color:var(--verde);color:#fff}
+.etiquetas [aria-pressed=true] .rua{color:var(--apoio)}
+.fixo .dupla{max-width:524px;margin:auto}.fixo .dupla .bt{padding-left:8px;padding-right:8px}

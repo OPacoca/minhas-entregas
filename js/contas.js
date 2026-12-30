@@ -63,3 +63,23 @@ export function separaComplemento(t){
 /* fala que é só o complemento da entrega anterior */
 export const soComplemento=t=>{t=t.trim();const m=t.match(/^complemento\b\s*:?\s*(.+)$/i);if(m)return arruma(m[1]);
   const r=t.replace(PECA,'').replace(/[\s,e]+/gi,'');return!r&&t?separaComplemento('0 '+t).comp:''};
+
+/* Número do pacote na bag: "7", ou "7A" quando entrou depois de numerado */
+export const base=n=>parseInt(n)||0;
+export const porNumero=(a,b)=>base(a.num)-base(b.num)||String(a.num).localeCompare(String(b.num));
+/* encaixa os novos na fila já numerada, no ponto que menos desvia, sem mudar nenhum número */
+export function encaixar(fila,novos,dist){
+  const l=[...fila];
+  for(const x of novos){
+    let melhor=l.length-1,custo=Infinity;
+    for(let i=0;i<l.length;i++){
+      if(l[i+1]&&base(l[i+1].num)===base(l[i].num))continue; /* depois do 5 e do 5A, nunca no meio */
+      const mesma=dist(l[i].at,x.at)<.012?-1:0,c=mesma||dist(l[i].at,x.at)+(l[i+1]?dist(x.at,l[i+1].at)-dist(l[i].at,l[i+1].at):0);
+      if(c<custo){custo=c;melhor=i}}
+    const a=l[melhor],fim=melhor===l.length-1;
+    if(fim)x.num=String(Math.max(0,...l.map(i=>base(i.num)))+1);
+    else{const letra=String(a.num).replace(/^\d+/,'');x.num=base(a.num)+String.fromCharCode(letra?letra.charCodeAt(0)+1:65)}
+    l.splice(melhor+1,0,x);
+  }
+  return l;
+}
