@@ -99,8 +99,8 @@ export function acharNumero(casas,n){
   if(!n||!casas.length)return null;
   const outros=casas.filter(c=>c.n!==n),viz=lado=>outros.filter(c=>(!lado||c.n%2===n%2)).map(c=>({c,d:c.n-n}));
   const entre=lado=>{const v=viz(lado),a=v.filter(x=>x.d<0).sort((x,y)=>y.d-x.d)[0],b=v.filter(x=>x.d>0).sort((x,y)=>x.d-y.d)[0];
-    if(a&&b&&b.d-a.d<=220&&reta(a.c.at,b.c.at)<.4){const f=-a.d/(b.d-a.d);return[a.c.at[0]+(b.c.at[0]-a.c.at[0])*f,a.c.at[1]+(b.c.at[1]-a.c.at[1])*f]}
-    const p=[a,b].filter(x=>x&&Math.abs(x.d)<=40).sort((x,y)=>Math.abs(x.d)-Math.abs(y.d))[0];return p?p.c.at:null};
+    if(a&&b&&b.d-a.d<=120&&reta(a.c.at,b.c.at)<.2){const f=-a.d/(b.d-a.d);return[a.c.at[0]+(b.c.at[0]-a.c.at[0])*f,a.c.at[1]+(b.c.at[1]-a.c.at[1])*f]}
+    const p=[a,b].filter(x=>x&&Math.abs(x.d)<=20).sort((x,y)=>Math.abs(x.d)-Math.abs(y.d))[0];return p?p.c.at:null};
   const prev=entre(true)||entre(false),i=casas.filter(c=>c.n===n);
   if(i.length)return{at:(prev?i.reduce((a,b)=>reta(b.at,prev)<reta(a.at,prev)?b:a):i[0]).at,prec:'numero'};
   return prev?{at:prev,prec:'perto'}:null;

@@ -73,8 +73,8 @@ function novo(texto,at,fixo,prec){
   if(S.run)S.run.velha=true;
   salvar();
 }
-const legenda=i=>i.st==='done'?'Entregue':i.st==='fail'?'Não entregue':i.at===null?'Não achei no mapa. Toque para corrigir':i.at&&i.cidade?'O mapa só achou a cidade. Toque para corrigir':i.at&&i.duvida?(i.soBairro?`Só achei o bairro, ${esc(i.duvida)}. Toque para acertar`:`Confira: no mapa é ${esc(i.duvida)}`):i.at&&i.prec==='rua'?'Só a rua. Não achei esse número':'';
-const certeza=i=>i.fixo?'Ponto marcado por você':i.prec==='numero'?'Casa localizada':i.prec==='perto'?'Pertinho, pelos números vizinhos':'';
+const legenda=i=>i.st==='done'?'Entregue':i.st==='fail'?'Não entregue':i.at===null?'Não achei no mapa. Toque para corrigir':i.at&&i.cidade?'O mapa só achou a cidade. Toque para corrigir':i.at&&i.duvida?(i.soBairro?`Só achei o bairro, ${esc(i.duvida)}. Toque para acertar`:`Confira: no mapa é ${esc(i.duvida)}`):i.at&&!i.fixo&&i.prec==='rua'?'Só a rua. Não achei esse número':i.at&&!i.fixo&&i.prec==='perto'?'Aproximado pelos números vizinhos':'';
+const certeza=i=>i.fixo?'Ponto marcado por você':i.prec==='numero'?'Casa localizada':'';
 function linhaParada(i,n,extra=''){
   const p=partes(i.addr),l=legenda(i),alerta=i.st==='pend'&&l;
   const bola=i.st==='done'?`<span class="num ok">${ic('ok')}</span>`:i.st==='fail'?`<span class="num nao">${ic('x')}</span>`:`<span class="num ${extra}">${n}</span>`;
@@ -212,8 +212,8 @@ function numeros(){
   return{km:ja.km+kmFalta,kmFalta,seg,custo,dep,ganho,feito,limpo:ganho-custo-dep,ja};
 }
 /* quantos endereços estão na porta, para saber no que confiar */
-function confianca(){const p=pendentes(),b=p.filter(i=>i.fixo||i.prec==='numero'||i.prec==='perto').length;if(!p.some(i=>i.prec||i.fixo))return'';
-  return b===p.length?`<p class="confia verde">${ic('ok')}${b===1?'Endereço localizado':`Os ${b} endereços foram localizados`} pelo número</p>`:`<p class="confia">${ic('alerta')}${b} de ${p.length} localizados pelo número. Confira os marcados na lista.</p>`}
+function confianca(){const p=pendentes(),b=p.filter(i=>i.fixo||i.prec==='numero').length;if(!p.some(i=>i.prec||i.fixo))return'';
+  return b===p.length?`<p class="confia verde">${ic('ok')}${b===1?'Casa localizada':`As ${b} casas foram localizadas`} pelo número</p>`:`<p class="confia">${ic('alerta')}${b} de ${p.length} ${b===1?'casa localizada':'casas localizadas'}. As outras estão marcadas na lista.</p>`}
 function telaRota(){
   const r=S.run,pg=$('#pg-rota'),el=$('#painel'),pend=pendentes();
   pg.classList.toggle('semrota',!r||r.semMapa||!Object.keys(r.trechos).length);pg.classList.toggle('guiando',!!r?.saiu);pg.classList.toggle('previa',!!r&&!r.saiu);
@@ -241,7 +241,7 @@ function telaRota(){
     el.innerHTML=`${recados}<div class="andamento"><span>${feitos} de ${S.items.length} entregues</span><span class="verde">${reais(x.feito)}</span></div><div class="trilho"><i style="width:${(S.items.length-pend.length)/S.items.length*100}%"></i></div>
     <div class="placa"><div><span class="rua">${esc(p.rua)}</span><span class="n">${esc(p.n)}</span>${p.bairro||legenda(atual)?`<span class="bairro">${esc(p.bairro||legenda(atual))}</span>`:''}</div></div>
     <div class="passos"><a class="bt faixa" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${encodeURIComponent(atual.fixo?atual.at[1]+','+atual.at[0]:comCidade(atual.addr))}">${ic('navegar')}Abrir no Google Maps</a>
-      ${!atual.fixo&&(atual.prec==='numero'||atual.prec==='perto')?`<a class="link meio" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${atual.at[1]},${atual.at[0]}">O Google errou a casa? Ir pelo ponto do IBGE</a>`:''}
+      ${!atual.fixo&&atual.prec==='numero'?`<a class="link meio" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${atual.at[1]},${atual.at[0]}">O Google errou a casa? Ir pelo ponto do IBGE</a>`:''}
       <button class="bt verdao" data-act="entreguei" data-id="${atual.id}">${ic('ok')}Entreguei, ${reais(atual.val)}</button>
       <button class="bt perigo" data-act="nao-deu" data-id="${atual.id}">Não consegui entregar</button></div>
     <p class="gravando" id="ao-vivo">${aoVivo()}</p>

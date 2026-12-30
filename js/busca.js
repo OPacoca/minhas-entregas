@@ -93,7 +93,7 @@ export function escolherLugar(o){return new Promise(fim=>{
     if(!certo){const g=await localiza(x.n);if(meu!==vez)return;if(g&&(!at||g.exato||g.prec==='perto')){at=g.at;prec=g.prec;certo=g.exato;soBairro=!!g.soBairro}}
     let longe=false;
     if(!at){longe=true;at=perto||await o.centro().catch(()=>null)||await o.gps();if(meu!==vez)return}
-    const fala=p=>p==='numero'?`Achei a casa${d.querySelector('#b-n')?.value?' número '+d.querySelector('#b-n').value:''}. Só confira o pino.`:p==='perto'?'Achei pelos números vizinhos. A casa fica bem perto do pino.':'';
+    const fala=p=>p==='numero'?`Achei a casa${d.querySelector('#b-n')?.value?' número '+d.querySelector('#b-n').value:''}. Só confira o pino.`:p==='perto'?'Esse número não está no Censo. O ponto é aproximado, pelos números vizinhos.':'';
     dica(fala(prec)||(certo?'Achei. '+PORTA:longe?'O mapa não conhece essa rua. Arraste o mapa até o lugar certo.':soBairro?'Só achei o bairro. Arraste o mapa até o lugar certo.':x.n?'Achei a rua, mas o mapa não tem o número. Arraste até a porta se quiser o ponto exato.':'Achei a rua. '+PORTA));
     mapa=await mapaDeEscolha(d.querySelector('#b-mapa'),at||[-46.7644,-22.7011],longe?14:soBairro?15:prec==='rua'?16.3:17.4).catch(()=>null);
     if(meu!==vez)return fecharMapa();
