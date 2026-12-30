@@ -30,6 +30,7 @@ function igual(a,b){
   if(m>=7&&letras(a,b,2)<=2)return .8;
   return 0;
 }
+const deFora=t=>/^(estrada|estr|est|rodovia|rod)\b/.test(semAcento(t).trim());
 /* 0 a 1, respeitando a ordem das palavras */
 function nota(A,B){
   if(!A.length||!B.length)return 0;
@@ -40,7 +41,7 @@ function nota(A,B){
     T[i][j]=m}
   const a=T[n][k][0]/A.join('').length,b=T[n][k][1]/B.join('').length;
   /* nome completo da rua dentro de uma fala maior (rua + bairro), ou só parte do nome */
-  return Math.max((a+b)/2,b>=.95?(k>1?.93:.78):0,a>=.95?(n>1?.84:.72):0);
+  return Math.max((a+b)/2,b>=.95?(k>1?.93:.66):0,a>=.95?(n>1?.84:.72):0);
 }
 export const parecido=(a,b)=>nota(palavras(a),palavras(b));
 
@@ -95,8 +96,8 @@ export function ruasDe(cidade){
 /* ---------- procurar ---------- */
 /* ruas parecidas, da melhor para a pior */
 export function procurarRua(base,rua,n,bairro){
-  if(!base)return[];const q=palavras(rua),qb=bairro?palavras(bairro):null,num=parseInt(n)||0;
-  return base.ruas.map(r=>({r,s:nota(q,r.p)})).filter(x=>x.s>=.6).map(({r,s})=>{
+  if(!base)return[];const q=palavras(rua),fora=deFora(rua),qb=bairro?palavras(bairro):null,num=parseInt(n)||0;
+  return base.ruas.map(r=>({r,s:nota(q,r.p)-(fora!==deFora(r.nome)?.12:0)})).filter(x=>x.s>=.6).map(({r,s})=>{
     const b=qb?Math.max(0,...r.perto.map(b=>nota(qb,b.p))):0;
     let at=r.at,exato=false;
     if(num){const v=base.nums.filter(x=>nota(x.p,r.p)>=.95&&r.pts.some(p=>reta(p,x.at)<.2)).sort((x,y)=>Math.abs(x.n-num)-Math.abs(y.n-num))[0];if(v&&Math.abs(v.n-num)<=40){at=v.at;exato=v.n===num}}
