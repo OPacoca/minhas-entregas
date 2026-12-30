@@ -63,6 +63,7 @@ function ir(p,voltou){
   pagina=p;document.querySelectorAll('.pg').forEach(e=>e.classList.toggle('on',e.id==='pg-'+p));
   document.querySelectorAll('.barra button').forEach(b=>b.dataset.pg===(p==='dia'?'ganhos':p==='separar'?'rota':p)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   if(p!=='pacotes')pararDitado();
+  if(p!=='separar'&&ouveSep){ouveSep=false;vozSep?.stop()}
   if(p==='ajustes')preencher();
   desenhar();scrollTo(0,0);
 }
@@ -256,7 +257,7 @@ function numeros(){
   return{km:ja.km+kmFalta,kmFalta,seg,custo,dep,ganho,feito,limpo:ganho-custo-dep,ja};
 }
 /* ---------- numerar os pacotes para a bag ---------- */
-let ordemSep='fala',buscaSep='',vozSep=null;
+let ordemSep='fala',buscaSep='',vozSep=null,ouveSep=false,soFalta=false;
 const liso=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 /* procura por rua, número da casa, bairro, complemento, empresa ou #número */
 function acharPacotes(l,q){
@@ -269,22 +270,36 @@ function acharPacotes(l,q){
 }
 function listaSep(){
   const l=S.items.filter(i=>i.st==='pend'&&i.num).sort(porNumero),bag=ordemSep==='bag',campo=bag?'bag':'marc',n=l.filter(i=>i[campo]).length,ini=l[0]?.num,ult=l.at(-1)?.num,todos=l.length&&n===l.length;
-  const v=acharPacotes(ordemSep==='fala'?[...l].sort((a,b)=>parseInt(a.id)-parseInt(b.id)):bag?[...l].reverse():l,buscaSep);
-  $('#sep-n').textContent=`${n}/${l.length}`;$('#sep-tit').textContent=bag?(todos?'Bag pronta':'Guardar na bag'):todos?'Tudo numerado':'Numerar pacotes';
+  const v=acharPacotes(ordemSep==='fala'?[...l].sort((a,b)=>parseInt(a.id)-parseInt(b.id)):bag?[...l].reverse():l,buscaSep).filter(i=>!soFalta||!i[campo]);
+  const f=l.length-n;$('#sep-n').innerHTML=todos?`${ic('ok')}<span>Todos os ${n} ${bag?'guardados':'numerados'}</span>`:`<span><b>${n}</b> de ${l.length}</span><span>${f===1?'falta 1':'faltam '+f}</span>`;
+  $('#sep-n').classList.toggle('fim',!!todos);$('#sep-barra').style.width=`${l.length?n/l.length*100:0}%`;
+  $('#sep-falta').setAttribute('aria-pressed',soFalta);$('#sep-falta').hidden=!n||(todos&&!soFalta);$('#sep-tit').textContent=bag?(todos?'Bag pronta':'Guardar na bag'):todos?'Tudo numerado':'Numerar pacotes';
   $('#sep-dica').textContent={fala:`Na ordem em que você adicionou. Escreva o número e toque para marcar.${l.some(i=>i.sub)?' O número pequeno conta os pacotes da mesma casa.':''}`,rota:`O #${ini} é a primeira entrega e o #${ult} é a última.${l.some(i=>i.sub)?' O número pequeno conta os pacotes da mesma casa.':''}`,bag:`O #${ult} vai no fundo e o #${ini} por cima. Toque quando guardar.`}[ordemSep];
   /* lugar na pilha, olhando o que já foi guardado */
   const pilha=i=>{if(!bag||i.bag)return'';const k=l.indexOf(i),baixo=l.slice(k+1).find(x=>x.bag),cima=l.slice(0,k).findLast(x=>x.bag);
     const t=!baixo&&!cima?'Pode ser o primeiro a guardar':[baixo?`em cima do ${etiqueta(baixo)}`:'no fundo de tudo',cima?`embaixo do ${etiqueta(cima)}`:baixo?'por cima de todos':''].filter(Boolean).join(', ');return`<small class="pilha">${t[0].toUpperCase()+t.slice(1)}</small>`};
   $('#sep-lista').innerHTML=(todos&&!bag&&!buscaSep?'<div class="recado">Todos os pacotes estão numerados.<button class="link" data-act="ordem-sep" data-v="bag">Guardar na bag</button></div>':'')
     +(v.length?`<ul class="etiquetas">${v.map(i=>{const p=partes(i.addr);return`<li><button data-act="marcar" data-id="${i.id}" aria-pressed="${!!i[campo]}">${etq(i)}<span><span class="rua">${esc(p.rua)}${p.n?', '+esc(p.n):''}</span>${selo(i.tipo)}<small>${[esc(i.comp||''),esc(p.bairro)].filter(Boolean).join(', ')}</small>${pilha(i)}</span><i>${ic('ok')}</i></button></li>`}).join('')}</ul>`
-    :`<p class="dica">Nenhum pacote com “${esc(buscaSep)}”. Tente só o número da casa ou um pedaço do nome da rua.</p>`);
+    :!buscaSep?'':`<p class="dica">Nenhum pacote com “${esc(buscaSep)}”. ${soFalta?'Pode ser que ele já esteja marcado.':'Tente só o número da casa ou um pedaço do nome da rua.'}</p>`);
   $('#sep-limpa').hidden=!buscaSep;
+}
+/* fica ouvindo até desligar: fala a rua, aparece o pacote, "ok" marca */
+function ouvirSep(){
+  const v=vozSep=new Voz();v.lang='pt-BR';v.interimResults=true;let fim=false;
+  v.onresult=e=>{const r=e.results[e.results.length-1],t=r[0].transcript.trim(),q=$('#sep-q');if(!q||!t||fim)return;
+    const ok=/^(ok|okay|okey|check|cheque|checar|chegue|marca|marcar|marcado|guarda|guardar|guardado|certo|pronto|feito|isso)[.!]?$/i.test(t);
+    if(ok){if(!r.isFinal)return;fim=true;const l=document.querySelectorAll('.etiquetas button');if(buscaSep&&l.length===1)l[0].click();else aviso(buscaSep?'Tem mais de um na tela. Toque no certo.':'Fale primeiro a rua ou o número.');return}
+    buscaSep=q.value=t.replace(/[.]$/,'');if(r.isFinal){fim=true;navigator.vibrate?.(40)}listaSep()};
+  v.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','network'].includes(e.error)){ouveSep=false;aviso(e.error==='network'?'A busca por voz precisa de internet.':'Libere o microfone para este site nas permissões do Chrome.')}};
+  v.onend=()=>{vozSep=null;if(ouveSep&&pagina==='separar')setTimeout(()=>ouveSep&&pagina==='separar'&&!vozSep&&ouvirSep(),250);else{ouveSep=false;document.querySelector('.fale')?.setAttribute('aria-pressed','false')}};
+  try{v.start()}catch{ouveSep=false}
 }
 function telaSeparar(){
   if(!S.run)return ir('rota');
-  $('#separar-txt').innerHTML=`<div class="topo"><h1 id="sep-tit"></h1><div class="soma" id="sep-n"></div></div>
+  $('#separar-txt').innerHTML=`<div class="topo"><h1 id="sep-tit"></h1></div>
   <div class="troca tres" role="group" aria-label="Ordem da lista">${[['fala','Como falei'],['rota','Da rota'],['bag','Para a bag']].map(([k,t])=>`<button data-act="ordem-sep" data-v="${k}" aria-pressed="${ordemSep===k}">${t}</button>`).join('')}</div>
-  <div class="procura"><label>${ic('lupa')}<input id="sep-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="Rua, número ou #" aria-label="Procurar pacote" value="${esc(buscaSep)}"></label><button id="sep-limpa" class="limpa" data-act="limpa-sep" aria-label="Limpar busca">${ic('x')}</button>${Voz?`<button class="fale" data-act="fala-sep" aria-label="Procurar falando">${ic('mic')}</button>`:''}</div>
+  <div class="procura"><div class="linha"><label>${ic('lupa')}<input id="sep-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="Rua, número ou #" aria-label="Procurar pacote" value="${esc(buscaSep)}"></label><button id="sep-limpa" class="limpa" data-act="limpa-sep" aria-label="Limpar busca">${ic('x')}</button>${Voz?`<button class="fale" data-act="fala-sep" aria-label="Procurar falando" aria-pressed="${ouveSep}">${ic('mic')}</button>`:''}</div>
+    <div class="placar"><div id="sep-n" role="status"></div><button id="sep-falta" data-act="so-falta">Só os que faltam</button></div><div class="trilho"><i id="sep-barra"></i></div></div>
   <p class="dica" id="sep-dica"></p><div id="sep-lista"></div>
   <div class="fixo"><button class="bt azul" data-act="volta-rota">Voltar para a rota</button></div>`;
   $('#sep-q').oninput=e=>{buscaSep=e.target.value;listaSep()};
@@ -512,18 +527,15 @@ const FAZ={
   'excluir-rota'(){const f=S.items.filter(i=>i.st==='done').length;
     abrirFolha(`<h2>Excluir esta rota?</h2><p>${f?`<strong>${f===1?'1 entrega já feita não vai':f+' entregas já feitas não vão'} para Ganhos.</strong> Para guardar, volte e use Encerrar o dia.`:'O caminho calculado é apagado. Seus ganhos guardados não mudam.'}</p><div class="passos"><button class="bt" value="rota">Excluir a rota e manter os pacotes</button><button class="bt perigo" value="tudo">Excluir a rota e os pacotes</button><button class="bt" value="">Voltar</button></div>`);
     folha.querySelectorAll('button').forEach(b=>b.onclick=()=>{folha.close();if(!b.value)return;G.parar();S.run=null;S.items=b.value==='tudo'?[]:S.items.map(({em,prev,num,sub,marc,bag,...i})=>({...i,st:'pend'}));salvar();ir('pacotes');aviso(b.value==='tudo'?'Rota e pacotes excluídos.':'Rota excluída. Os pacotes continuam na lista.')})},
-  numerar(){S.run.numerado=true;salvar();ordemSep='fala';buscaSep='';ir('separar')},'volta-rota'(){ir('rota')},
-  'ordem-sep'(b){ordemSep=b.dataset.v;telaSeparar();scrollTo(0,0)},
+  numerar(){S.run.numerado=true;salvar();ordemSep='fala';buscaSep='';soFalta=false;ir('separar')},'volta-rota'(){ir('rota')},
+  'ordem-sep'(b){ordemSep=b.dataset.v;soFalta=false;telaSeparar();scrollTo(0,0)},
   'limpa-sep'(){buscaSep='';const q=$('#sep-q');q.value='';listaSep();q.focus()},
-  'fala-sep'(b){if(vozSep){vozSep.stop();return}
-    vozSep=new Voz();vozSep.lang='pt-BR';vozSep.interimResults=true;b.setAttribute('aria-pressed','true');
-    vozSep.onresult=e=>{const q=$('#sep-q');if(!q)return;buscaSep=q.value=e.results[e.results.length-1][0].transcript;listaSep()};
-    vozSep.onerror=e=>{if(e.error==='not-allowed')aviso('Libere o microfone para este site nas permissões do Chrome.')};
-    vozSep.onend=()=>{vozSep=null;b.setAttribute('aria-pressed','false')};
-    try{vozSep.start()}catch{vozSep=null}},
-marcar(b){const i=item(b.dataset.id),c=ordemSep==='bag'?'bag':'marc',achou=!!buscaSep,digitou=document.body.classList.contains('digitando')||document.activeElement===$('#sep-q');i[c]=!i[c];navigator.vibrate?.(40);salvar();
+  'so-falta'(){soFalta=!soFalta;listaSep()},
+  'fala-sep'(b){ouveSep=!ouveSep;b.setAttribute('aria-pressed',ouveSep);if(ouveSep){aviso('Fale a rua ou o número. Achou? Toque nele ou diga “ok” para marcar.');ouvirSep()}else vozSep?.stop()},
+  marcar(b){const i=item(b.dataset.id),c=ordemSep==='bag'?'bag':'marc',achou=!!buscaSep,digitou=document.body.classList.contains('digitando')||document.activeElement===$('#sep-q');i[c]=!i[c];navigator.vibrate?.(40);salvar();
     /* achou e marcou: limpa a busca, pronto para o próximo pacote */
-    if(achou&&i[c]){buscaSep=$('#sep-q').value='';if(digitou)$('#sep-q').focus();aviso(c==='bag'?`${etiqueta(i)} guardado.`:`${etiqueta(i)} marcado.`)}
+    if(achou&&i[c]){buscaSep=$('#sep-q').value='';if(digitou)$('#sep-q').focus();const t=S.items.filter(x=>x.st==='pend'&&x.num),n=t.filter(x=>x[c]).length;aviso(`${etiqueta(i)} ${c==='bag'?'guardado':'marcado'}. ${n===t.length?'Foi o último, terminou!':n+' de '+t.length+'.'}`)}
+    if(S.items.filter(x=>x.st==='pend'&&x.num).every(x=>x[c])){soFalta=false;navigator.vibrate?.([80,60,80,60,200])}
     listaSep()},
   async refazer(){if(await perguntar('Refazer a ordem toda?','Os números mudam. Você vai ter que escrever de novo nos pacotes.','Refazer e mudar os números',true))calcular('tudo')},
   'volta-ganhos'(){ir('ganhos')},

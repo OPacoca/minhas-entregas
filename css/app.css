@@ -290,16 +290,27 @@ dialog.cheia>*{max-width:560px;margin-left:auto;margin-right:auto}
 .fixo .dupla{max-width:524px;margin:auto}.fixo .dupla .bt{padding-left:8px;padding-right:8px}
 
 /* procurar pacote */
-.procura{position:sticky;top:68px;z-index:3;display:flex;gap:8px;margin:0 -18px 12px;padding:6px 18px 10px;background:var(--chao)}
+.procura{position:sticky;top:68px;z-index:3;margin:0 -18px 12px;padding:6px 18px 10px;background:var(--chao)}
 .procura label{position:relative;flex:1;display:flex;align-items:center}
 .procura label .ic{position:absolute;left:14px;color:var(--apoio)}
 .procura input{width:100%;height:56px;padding:5px 48px 0 46px;border:2px solid var(--placa);border-radius:12px;background:var(--papel);font-size:18px;font-weight:600;outline:0}
 .procura input::placeholder{color:#6d7c90;font-weight:500}
-.procura button{flex:none;border:0;display:grid;place-items:center}
-.procura .limpa{position:absolute;right:26px;top:12px;width:44px;height:44px;background:none;color:var(--apoio)}
-.procura .limpa:not(:last-child){right:90px}
+.procura .linha button{flex:none;border:0;display:grid;place-items:center}
+.procura .linha{position:relative;display:flex;gap:8px}
+.procura .limpa{position:absolute;right:8px;top:6px;width:44px;height:44px;background:none;color:var(--apoio)}
+.procura .limpa:not(:last-child){right:72px}
 .procura .fale{width:56px;height:56px;border-radius:12px;background:var(--faixa);color:#1d1700}
-.procura .fale[aria-pressed=true]{background:var(--vermelho);color:#fff}
+.procura .fale[aria-pressed=true]{background:var(--vermelho);color:#fff;animation:ouve 1.4s ease-in-out infinite}
+@keyframes ouve{50%{box-shadow:0 0 0 7px #b92d1b33}}
+.placar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;padding-top:8px}
+#sep-n{display:flex;align-items:baseline;gap:12px;font-size:18px;font-weight:700}
+#sep-n b{font-size:32px;font-weight:800;line-height:1;letter-spacing:-.02em}
+#sep-n span+span{color:var(--vermelho)}
+#sep-n.fim{align-items:center;gap:8px;color:var(--verde);font-size:20px;font-weight:800}#sep-n.fim span{color:inherit;padding-top:3px}
+#sep-falta{min-height:42px;padding:9px 14px 6px;border:1.5px solid #b4c0cf;border-radius:21px;background:var(--papel);font-weight:700;font-size:15px}
+#sep-falta[aria-pressed=true]{background:var(--asfalto);border-color:var(--asfalto);color:#fff}
+.placar+.trilho{margin:4px 0 0}
+#sep-barra{background:var(--verde);transition:width .2s}
 .etiquetas small.pilha{color:var(--placa);font-weight:700;font-size:15px;margin-top:3px}
 
 .etq sup{font-size:.62em;line-height:1;vertical-align:.62em;margin-left:2px}
