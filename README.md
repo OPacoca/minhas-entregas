@@ -6,6 +6,7 @@ App de celular para entregas: dita os endereços, monta a rota e controla os gan
 - `css/app.css`: visual
 - `js/app.js`: telas e ações
 - `js/rotas.js`: endereços, melhor ordem e caminho (openrouteservice)
+- `js/censo.js`: casas com número do Censo 2022 (IBGE)
 - `js/ruas.js`: lista de ruas da cidade e comparação de nomes
 - `js/lugares.js`: junta as fontes para achar um endereço
 - `js/mapa.js`: mapa (MapLibre + OpenFreeMap)

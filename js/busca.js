@@ -17,7 +17,7 @@ async function correio(caminho){
 }
 const linha2=x=>[x.bairro,x.cidade&&x.uf?`${x.cidade}, ${x.uf}`:x.cidade].filter(Boolean).join(', ');
 
-/* {titulo, texto, at, cidade:"Amparo, SP", temChave, livre, gps()} -> {texto, at, fixo} ou null; fixo = a pessoa marcou o ponto */
+/* {titulo, texto, at, cidade:"Amparo, SP", temChave, livre, gps()} -> {texto, at, fixo, prec} ou null; fixo = a pessoa marcou o ponto */
 export function escolherLugar(o){return new Promise(fim=>{
   const d=document.getElementById('busca'),[cid,uf]=o.cidade.split(',').map(s=>s.trim());
   let mapa=null,vez=0,relogio,saida=null,perto=null,digitado=o.at?'':o.texto||'';
@@ -38,7 +38,7 @@ export function escolherLugar(o){return new Promise(fim=>{
   }
   function listar(l,recado=''){
     const cx=d.querySelector('#b-lista');if(!cx)return;
-    cx.innerHTML=`${recado?`<p class="apoio" role="status">${recado}</p>`:''}${l.map((x,k)=>`<button data-k="${k}">${ic('pino')}<span><strong>${esc(x.rua||x.cidade)}${x.n?', '+esc(x.n):''}</strong><small>${esc(linha2(x))}${x.cep?` (${esc(x.cep)})`:''}</small></span></button>`).join('')}
+    cx.innerHTML=`${recado?`<p class="apoio" role="status">${recado}</p>`:''}${l.map((x,k)=>`<button data-k="${k}">${ic('pino')}<span><strong>${esc(x.rua||x.cidade)}${x.n?', '+esc(x.n):''}</strong><small>${esc(linha2(x))}${x.cep?` (${esc(x.cep)})`:''}</small>${x.n&&x.prec==='numero'?'<small class="verde">Casa localizada</small>':''}</span></button>`).join('')}
       <button data-k="aqui">${ic('mira')}<span><strong>Usar o lugar onde estou agora</strong><small>Bom para casa em estrada ou sem número</small></span></button>
       ${o.livre&&digitado.trim()?`<button data-k="livre">${ic('teclado')}<span><strong>Usar como digitei</strong><small>${esc(digitado.trim())}</small></span></button>`:''}`;
     cx.querySelectorAll('button').forEach(b=>b.onclick=async()=>{
@@ -69,7 +69,7 @@ export function escolherLugar(o){return new Promise(fim=>{
     const l=[],poe=x=>{if(!l.some(y=>(y.cidade||'').toLowerCase()===(x.cidade||'').toLowerCase()&&parecido(y.rua||'',x.rua||'')>=.93&&(liso(y.bairro||'')===liso(x.bairro||'')||y.lista||!x.bairro)))l.push({...x,n:x.n||p.n})};
     /* nome e CEP dos Correios com o ponto da lista de ruas */
     const usada=new Set();
-    for(const x of c.slice(0,6)){const k=r.map(y=>({y,s:parecido(x.rua,y.rua)})).filter(z=>z.s>=.86&&!usada.has(z.y)).sort((a,b)=>b.s-a.s)[0];if(k){usada.add(k.y);l.push({...x,n:p.n,at:k.y.at,exato:k.y.exato,rua2:k.y.rua,lista:true})}}
+    for(const x of c.slice(0,6)){const k=r.map(y=>({y,s:parecido(x.rua,y.rua)})).filter(z=>z.s>=.86&&!usada.has(z.y)).sort((a,b)=>b.s-a.s)[0];if(k){usada.add(k.y);l.push({...x,n:p.n,at:k.y.at,exato:k.y.exato,prec:k.y.prec,rua2:k.y.rua,lista:true})}}
     r.filter(y=>!usada.has(y)).slice(0,4).forEach(y=>poe({...y,lista:true}));
     const mapaOk=Array.isArray(m)?m:[];
     mapaOk.filter(x=>x.exato&&parecido(p.rua,x.rua||'')>=.7).forEach(poe);c.slice(0,6).forEach(poe);mapaOk.filter(x=>!x.exato&&parecido(p.rua,x.rua||'')>=.6).forEach(poe);
@@ -88,23 +88,24 @@ export function escolherLugar(o){return new Promise(fim=>{
     const cidade=x.cidade?`${x.cidade}, ${x.uf||''}`:o.cidade;
     const localiza=async n=>x.rua?localizar([x.rua2||x.rua,n,x.bairro,cidade].filter(Boolean).join(', '),{cidade:o.cidade,temChave:o.temChave}).catch(()=>null):null;
     const PORTA='Arraste o mapa até o pino ficar na porta.';
-    let certo=!!at&&(x.exato||x.aqui||x.pronto);
+    let certo=!!at&&(x.exato||x.aqui||x.pronto),prec=x.pronto?o.prec:x.aqui?'voce':at?x.prec||(x.exato?'numero':'rua'):'';
     let soBairro=false;
-    if(!certo){const g=await localiza(x.n);if(meu!==vez)return;if(g&&(!at||g.exato)){at=g.at;certo=g.exato;soBairro=!!g.soBairro}}
+    if(!certo){const g=await localiza(x.n);if(meu!==vez)return;if(g&&(!at||g.exato||g.prec==='perto')){at=g.at;prec=g.prec;certo=g.exato;soBairro=!!g.soBairro}}
     let longe=false;
     if(!at){longe=true;at=perto||await o.centro().catch(()=>null)||await o.gps();if(meu!==vez)return}
-    dica(certo?'Achei. '+PORTA:longe?'O mapa não conhece essa rua. Arraste o mapa até o lugar certo.':soBairro?'Só achei o bairro. Arraste o mapa até o lugar certo.':x.n?'Achei a rua, mas o mapa não tem o número. Arraste até a porta se quiser o ponto exato.':'Achei a rua. '+PORTA);
-    mapa=await mapaDeEscolha(d.querySelector('#b-mapa'),at||[-46.7644,-22.7011],longe?14:soBairro?15:16.5).catch(()=>null);
+    const fala=p=>p==='numero'?`Achei a casa${d.querySelector('#b-n')?.value?' número '+d.querySelector('#b-n').value:''}. Só confira o pino.`:p==='perto'?'Achei pelos números vizinhos. A casa fica bem perto do pino.':'';
+    dica(fala(prec)||(certo?'Achei. '+PORTA:longe?'O mapa não conhece essa rua. Arraste o mapa até o lugar certo.':soBairro?'Só achei o bairro. Arraste o mapa até o lugar certo.':x.n?'Achei a rua, mas o mapa não tem o número. Arraste até a porta se quiser o ponto exato.':'Achei a rua. '+PORTA));
+    mapa=await mapaDeEscolha(d.querySelector('#b-mapa'),at||[-46.7644,-22.7011],longe?14:soBairro?15:prec==='rua'?16.3:17.4).catch(()=>null);
     if(meu!==vez)return fecharMapa();
     if(!mapa)dica('O mapa não abriu. Dá para confirmar mesmo assim e acertar o pino depois.');
     const n=d.querySelector('#b-n');
-    if(n)n.onchange=async()=>{if(!n.value.trim())return;const g=await localiza(n.value.trim());if(meu===vez&&g?.exato){at=g.at;mapa?.ir(at);dica('Achei o número. '+PORTA)}};
+    if(n)n.onchange=async()=>{if(!n.value.trim())return;const g=await localiza(n.value.trim());if(meu===vez&&g&&!g.soBairro){at=g.at;prec=g.prec;soBairro=longe=false;mapa?.ir(at);dica(fala(prec)||'Achei a rua, mas não esse número. '+PORTA)}};
     d.querySelectorAll('input').forEach(e=>e.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();e.blur()}});
     d.querySelector('form').onsubmit=e=>{e.preventDefault();
       const rua=d.querySelector('#b-rua').value.trim(),num=n?.value.trim();
       if(!rua){dica('Escreva o endereço ou um nome para este lugar.');return d.querySelector('#b-rua').focus()}
       let texto=rua;if(num){const[a,...r]=rua.split(',');texto=[a.trim(),num,...r.map(s=>s.trim())].join(', ')}
-      const c=mapa?mapa.centro():at;saida={texto,at:(longe||soBairro)&&!mapa?.mexeu()?null:c.map(v=>+v.toFixed(6)),fixo:!!(x.aqui||o.fixo||mapa?.mexeu())};d.close()};
+      const c=mapa?mapa.centro():at;saida={texto,at:(longe||soBairro)&&!mapa?.mexeu()?null:c.map(v=>+v.toFixed(6)),fixo:!!(x.aqui||o.fixo||mapa?.mexeu()),prec:mapa?.mexeu()?'voce':prec};d.close()};
   }
   d.showModal();
   if(o.at)conferir({pronto:o.texto,at:o.at});else procurar();

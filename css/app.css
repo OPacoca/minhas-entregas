@@ -74,6 +74,10 @@ button{cursor:pointer}
 .fixo{position:fixed;z-index:20;left:0;right:0;bottom:calc(var(--barra) + var(--fundo));padding:12px 18px;background:var(--chao);border-top:1px solid var(--linha)}
 .fixo .bt{max-width:524px;margin:auto}
 
+.par small.verde,.achados small.verde{color:var(--verde);font-weight:600}
+.confia{display:flex;align-items:center;gap:8px;margin-top:14px;font-weight:600;font-size:15px}.confia .ic{width:19px;height:19px;margin-top:-3px}
+.link.meio{text-align:center;text-decoration:none;padding:8px 0}
+
 /* rota */
 #pg-rota{padding:0 0 calc(var(--barra) + var(--fundo))}
 #mapa{position:relative;height:47vh;min-height:280px;background:#dde5ee}

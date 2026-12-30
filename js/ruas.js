@@ -1,9 +1,10 @@
 /* Lista de ruas da cidade guardada no celular, com busca que perdoa erro de escrita.
-   Fonte: OpenStreetMap, baixada uma vez por cidade pelo Overpass. */
+   Fontes: Censo 2022 do IBGE (casas com número) e OpenStreetMap (nomes e ruas novas). */
 import{codifica,decodifica}from'./contas.js';
 import{reta}from'./rotas.js';
+import{baixarCenso}from'./censo.js';
 const SERVIDORES=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-const VALE=60*864e5,GAVETA='ruas-v1';
+const VALE=60*864e5,GAVETA='ruas-v2';
 
 /* ---------- comparar nomes ---------- */
 const semAcento=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -46,7 +47,7 @@ function nota(A,B){
 export const parecido=(a,b)=>nota(palavras(a),palavras(b));
 
 /* ---------- baixar e guardar ---------- */
-const memoria={};
+const memoria={};globalThis.caches?.delete('ruas-v1').catch(()=>{});
 const flex=t=>semAcento(t).replace(/[^a-z0-9 '-]/g,'.').replace(/a/g,'[aáâãà]').replace(/e/g,'[eéê]').replace(/i/g,'[ií]').replace(/o/g,'[oóôõ]').replace(/u/g,'[uúü]').replace(/c/g,'[cç]');
 async function pergunta(q){
   for(const h of SERVIDORES)try{const r=await fetch(h,{method:'POST',body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout?.(40000)});if(r.ok)return(await r.json()).elements}catch{}
@@ -64,22 +65,45 @@ async function baixar(nome,uf){
     else if(t['addr:housenumber']){const c=e.center||e;if(c.lat)d.nums.push([t['addr:street'],t['addr:housenumber'],[+c.lon.toFixed(5),+c.lat.toFixed(5)]])}}
   return d;
 }
+/* separa pontos em grupos: quem está a menos de `raio` km de alguém do grupo fica junto */
+function grupos(l,pos,raio){const falta=[...l],r=[];while(falta.length){const g=[falta.pop()];for(let i=0;i<g.length;i++){const p=pos(g[i]);for(let j=falta.length;j--;)if(reta(p,pos(falta[j]))<raio){g.push(falta[j]);falta[j]=falta.at(-1);falta.pop()}}r.push(g)}return r}
+const meio=p=>{const x=p.map(a=>a[0]).sort((a,b)=>a-b),y=p.map(a=>a[1]).sort((a,b)=>a-b),h=p.length>>1,m=[x[h],y[h]];return p.reduce((a,b)=>reta(b,m)<reta(a,m)?b:a)};
 function montar(d){
-  /* junta os pedaços da mesma rua; ruas de mesmo nome longe uma da outra ficam separadas */
-  const grupos=new Map();for(const[n,l]of d.ruas){const k=palavras(n).join(' ');(grupos.get(k)||grupos.set(k,[]).get(k)).push({n,l:decodifica(l)})}
-  const ruas=[];
-  for(const g of grupos.values()){
+  const ruas=[],bairros=d.bairros.map(([nome,at])=>({nome,at,p:palavras(nome)}));
+  /* 1. casas do Censo, juntando grafias iguais; mesmo nome em lugares distantes vira outra rua */
+  if(d.censo){const{b,c,r}=d.censo,por=new Map(),pb=b.map(()=>[]);
+    for(const[nome,l]of r){const p=palavras(nome),k=p.join(' ')+(deFora(nome)?'*':'');let g=por.get(k);if(!g)por.set(k,g={nome,p,l:[]});if(nome.length>g.nome.length)g.nome=nome;
+      for(let i=0;i<l.length;i+=5){const at=[l[i+1]/1e5,l[i+2]/1e5];g.l.push({n:l[i],at,b:l[i+3],c:l[i+4]});pb[l[i+3]].push(at)}}
+    for(const g of por.values())for(const x of grupos(g.l,q=>q.at,deFora(g.nome)?3:.45)){
+      const ct=new Map();x.forEach(q=>ct.set(q.b,(ct.get(q.b)||0)+1));const bs=[...ct].sort((p,q)=>q[1]-p[1]).map(q=>q[0]);
+      ruas.push({nome:g.nome,p:g.p,pts:x.map(q=>q.at),at:meio(x.map(q=>q.at)),casas:x.filter(q=>q.n),bairro:b[bs[0]],perto:bs.slice(0,6).map(i=>({nome:b[i],p:palavras(b[i])})),cep:c[x[0].c]})}
+    b.forEach((nome,i)=>{if(pb[i].length)bairros.push({nome,at:meio(pb[i].length>400?pb[i].filter((_,k)=>k%Math.ceil(pb[i].length/400)===0):pb[i]),p:palavras(nome)})});
+  }
+  /* 2. ruas do mapa que o Censo não tem */
+  const tem=new Map();for(const r of ruas){const k=r.p.join(' ');(tem.get(k)||tem.set(k,[]).get(k)).push(r)}
+  const mapa=new Map();for(const[n,l]of d.ruas){const k=palavras(n).join(' ');(mapa.get(k)||mapa.set(k,[]).get(k)).push({n,l:decodifica(l)})}
+  for(const[k,g]of mapa){
     const falta=[...g];
     while(falta.length){const c=[falta.pop()];for(let i=0;i<c.length;i++)for(let j=falta.length;j--;)if([c[i].l[0],c[i].l.at(-1)].some(a=>falta[j].l.some(b=>reta(a,b)<.5))||[falta[j].l[0],falta[j].l.at(-1)].some(a=>c[i].l.some(b=>reta(a,b)<.5)))c.push(falta.splice(j,1)[0]);
-      const pts=c.flatMap(x=>x.l),m=[pts.reduce((t,p)=>t+p[0],0)/pts.length,pts.reduce((t,p)=>t+p[1],0)/pts.length];
-      const at=pts.reduce((a,b)=>reta(b,m)<reta(a,m)?b:a);
-      ruas.push({nome:c.map(x=>x.n).sort((a,b)=>b.length-a.length)[0],p:palavras(c[0].n),at,pts})}
+      const pts=c.flatMap(x=>x.l),nome=c.map(x=>x.n).sort((a,b)=>b.length-a.length)[0],at=meio(pts);
+      const igual=(tem.get(k)||[]).find(r=>r.pts.some(p=>reta(p,at)<.6));if(igual){if(nome.length>=igual.nome.length)igual.nome=nome;continue} /* fica o nome com acento */
+      const v=bairros.map(b=>({b,d:reta(b.at,at)})).sort((x,y)=>x.d-y.d);
+      ruas.push({nome,p:palavras(nome),at,pts,casas:[],perto:v.filter(x=>x.d<1.5).slice(0,6).map(x=>x.b),bairro:v[0]?.d<1.2?v[0].b.nome:''})}
   }
-  const bairros=d.bairros.map(([nome,at])=>({nome,at,p:palavras(nome)}));
-  for(const r of ruas){const b=bairros.map(b=>({b,d:reta(b.at,r.at)})).sort((x,y)=>x.d-y.d);r.perto=b.filter(x=>x.d<1.5).slice(0,6).map(x=>x.b);r.bairro=b[0]?.d<1.2?b[0].b.nome:''}
-  const nums=d.nums.map(([rua,n,at])=>({p:palavras(rua),n:parseInt(n),at})).filter(x=>x.n);
-  const lx=ruas.map(r=>r.at[0]).sort((a,b)=>a-b),ly=ruas.map(r=>r.at[1]).sort((a,b)=>a-b),h=ruas.length>>1;
-  return{ruas,bairros,nums,centro:ruas.length?[lx[h],ly[h]]:null};
+  /* 3. números que só o mapa tem */
+  for(const[rua,n,at]of d.nums){const p=palavras(rua),r=ruas.find(r=>nota(p,r.p)>=.95&&r.pts.some(q=>reta(q,at)<.2)),v=parseInt(n);if(r&&v&&!r.casas.some(c=>c.n===v))r.casas.push({n:v,at})}
+  return{ruas,bairros,censo:!!d.censo,casas:ruas.reduce((t,r)=>t+r.casas.length,0),centro:ruas.length?meio(ruas.filter((_,i)=>i%Math.ceil(ruas.length/500)===0).map(r=>r.at)):null};
+}
+/* onde fica o número: a própria casa, ou entre as vizinhas do mesmo lado */
+export function acharNumero(casas,n){
+  if(!n||!casas.length)return null;
+  const outros=casas.filter(c=>c.n!==n),viz=lado=>outros.filter(c=>(!lado||c.n%2===n%2)).map(c=>({c,d:c.n-n}));
+  const entre=lado=>{const v=viz(lado),a=v.filter(x=>x.d<0).sort((x,y)=>y.d-x.d)[0],b=v.filter(x=>x.d>0).sort((x,y)=>x.d-y.d)[0];
+    if(a&&b&&b.d-a.d<=220&&reta(a.c.at,b.c.at)<.4){const f=-a.d/(b.d-a.d);return[a.c.at[0]+(b.c.at[0]-a.c.at[0])*f,a.c.at[1]+(b.c.at[1]-a.c.at[1])*f]}
+    const p=[a,b].filter(x=>x&&Math.abs(x.d)<=40).sort((x,y)=>Math.abs(x.d)-Math.abs(y.d))[0];return p?p.c.at:null};
+  const prev=entre(true)||entre(false),i=casas.filter(c=>c.n===n);
+  if(i.length)return{at:(prev?i.reduce((a,b)=>reta(b.at,prev)<reta(a.at,prev)?b:a):i[0]).at,prec:'numero'};
+  return prev?{at:prev,prec:'perto'}:null;
 }
 export function ruasDe(cidade){
   const[nome,uf]=cidade.split(',').map(s=>s.trim()),k=semAcento(nome||'')+'-'+semAcento(uf||'');
@@ -87,21 +111,23 @@ export function ruasDe(cidade){
   return memoria[k]??=(async()=>{
     const url=location.origin+'/ruas/'+encodeURIComponent(k)+'.json',cx=await globalThis.caches?.open(GAVETA).catch(()=>null);
     const velho=await(await cx?.match(url))?.json().catch(()=>null);
-    if(velho&&Date.now()-velho.em<VALE)return montar(velho);
-    try{const d={em:Date.now(),...await baixar(nome,uf.toUpperCase())};await cx?.put(url,new Response(JSON.stringify(d))).catch(()=>{});return montar(d)}
-    catch(e){if(velho)return montar(velho);delete memoria[k];return null}
+    if(velho&&!velho.falta&&Date.now()-velho.em<VALE)return montar(velho);
+    const U=uf.toUpperCase(),[m,c]=await Promise.allSettled([baixar(nome,U),baixarCenso(nome,U)]);
+    const d={em:Date.now(),...(m.value||{ruas:velho?.ruas||[],nums:velho?.nums||[],bairros:velho?.bairros||[]}),censo:c.status==='fulfilled'?c.value:velho?.censo||null,falta:m.status==='rejected'||c.status==='rejected'};
+    if(!d.ruas.length&&!d.censo){delete memoria[k];return null}
+    await cx?.put(url,new Response(JSON.stringify(d))).catch(()=>{});
+    if(d.falta)setTimeout(()=>delete memoria[k],60000); /* faltou uma fonte: tenta de novo depois */
+    return montar(d);
   })();
 }
 
 /* ---------- procurar ---------- */
-/* ruas parecidas, da melhor para a pior */
+/* ruas parecidas, da melhor para a pior; prec: 'numero', 'perto' ou 'rua' */
 export function procurarRua(base,rua,n,bairro){
   if(!base)return[];const q=palavras(rua),fora=deFora(rua),qb=bairro?palavras(bairro):null,num=parseInt(n)||0;
   return base.ruas.map(r=>({r,s:nota(q,r.p)-(fora!==deFora(r.nome)?.12:0)})).filter(x=>x.s>=.6).map(({r,s})=>{
-    const b=qb?Math.max(0,...r.perto.map(b=>nota(qb,b.p))):0;
-    let at=r.at,exato=false;
-    if(num){const v=base.nums.filter(x=>nota(x.p,r.p)>=.95&&r.pts.some(p=>reta(p,x.at)<.2)).sort((x,y)=>Math.abs(x.n-num)-Math.abs(y.n-num))[0];if(v&&Math.abs(v.n-num)<=40){at=v.at;exato=v.n===num}}
-    return{nome:r.nome,bairro:r.bairro,at,exato,s,ordem:s+(b>=.8?.06:0)};
+    const b=qb?Math.max(0,...r.perto.map(b=>nota(qb,b.p))):0,a=acharNumero(r.casas,num);
+    return{nome:r.nome,bairro:r.bairro,cep:r.cep,at:a?.at||r.at,prec:a?.prec||'rua',exato:a?.prec==='numero',s,ordem:s+(b>=.8?.06:0)+(a?.prec==='numero'?.05:a?.02:0)+Math.min(r.casas.length,50)/5000};
   }).sort((a,b)=>b.ordem-a.ordem);
 }
 export function procurarBairro(base,bairro){
