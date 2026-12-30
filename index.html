@@ -40,6 +40,11 @@
       </div>
       <label class="campo"><span>Combustível</span><select id="carro-fuel"><option value="gasolina">Gasolina</option><option value="etanol">Álcool (etanol)</option></select></label>
     </section>
+    <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-carteira"/></svg>Valores dos pacotes</h2>
+      <p class="apoio" style="margin-bottom:12px">Cadastre quanto cada tipo paga. Eles aparecem como botões na hora de adicionar a entrega.</p>
+      <div id="valores"></div>
+      <button type="button" class="link" data-act="mais-valor">Adicionar outro valor</button>
+    </section>
     <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-pacote"/></svg>Entregas</h2>
       <label class="campo"><span>Entrego de</span><select id="c-use"><option value="moto">Moto</option><option value="carro">Carro</option></select></label>
       <label class="campo"><span>Minutos parado em cada entrega</span><input id="c-stop" inputmode="numeric" enterkeyhint="done"><small>Entra no cálculo do tempo da rota.</small></label>

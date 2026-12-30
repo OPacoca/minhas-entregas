@@ -46,3 +46,20 @@ export function gasto(d,veh,pick){
   const c=(p,v,km)=>p[v].kml>0?km*p[v].price/p[v].kml:0;
   return(d.rotas||[]).reduce((t,r)=>({rota:t.rota+c(r.precos,veh||r.veh,r.km),busca:t.busca+c(r.precos,pick||r.pick,r.depKm)}),{rota:0,busca:0});
 }
+
+/* Complemento dito ou digitado junto: "Rua X 250 apartamento 12 bloco B Centro" -> endereço limpo + "Apartamento 12, Bloco B" */
+const ID='(?:\\s*n?[º°.]?\\s*(?:\\d+\\s?[a-z]?\\b|[a-z]\\b(?!\\s*[,]?\\s*\\d{3,})|um\\b|dois\\b|duas\\b|tr[eê]s\\b|quatro\\b|cinco\\b|seis\\b|sete\\b|oito\\b|nove\\b|dez\\b))';
+const PECA=new RegExp(`\\b(?:(?:apartamento|apto|ap|bloco|bl|torre|casa|sala|loja|lote|lt|quadra|qd|unidade|box|kitnet|galp[aã]o)\\b\\.?${ID}|\\d+\\s?[ºo°]?\\s*andar\\b|(?:casa\\s+d[oe]s?\\s+)?fundos?\\b)`,'gi');
+const NOMES={apto:'Apartamento',ap:'Apartamento',bl:'Bloco',lt:'Lote',qd:'Quadra'};
+const arruma=t=>{t=t.trim().replace(/\s+/g,' ').replace(/^(apto|ap|bl|lt|qd)\b\.?/i,m=>NOMES[m.replace('.','').toLowerCase()]);t=t.replace(/\s([a-z])$/,m=>m.toUpperCase());return t[0]?t[0].toUpperCase()+t.slice(1):''};
+export function separaComplemento(t){
+  let comp='';const k=t.match(/^(.*?)[\s,]*\bcomplemento\b\s*:?\s*(.*)$/i);
+  if(k){t=k[1];comp=arruma(k[2])}
+  const n=t.search(/\d/);
+  if(n>=0){const p=[];const fim=t.slice(n).replace(PECA,m=>{p.push(arruma(m));return' '});
+    if(p.length){t=(t.slice(0,n)+fim).replace(/\s+/g,' ').replace(/\s*,(\s*,)+/g,',').replace(/\s+,/g,',').replace(/[\s,]+$/,'');comp=[...p,comp].filter(Boolean).join(', ')}}
+  return{texto:t.trim(),comp};
+}
+/* fala que é só o complemento da entrega anterior */
+export const soComplemento=t=>{t=t.trim();const m=t.match(/^complemento\b\s*:?\s*(.+)$/i);if(m)return arruma(m[1]);
+  const r=t.replace(PECA,'').replace(/[\s,e]+/gi,'');return!r&&t?separaComplemento('0 '+t).comp:''};
