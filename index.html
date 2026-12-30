@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111418">
+<title>Minhas Entregas</title>
+<style>
+:root{--bg:#111418;--card:#1c2127;--fg:#eef1f4;--mut:#98a2ad;--ac:#ffb000;--ok:#2fbf71;--bad:#e5534b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;padding:12px 12px 84px}
+h2{font-size:18px;margin:14px 0 8px}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px}
+input,select{width:100%;padding:13px;border-radius:10px;border:1px solid #333b44;background:#0d1013;color:var(--fg);font-size:16px;margin:4px 0 8px}
+label{font-size:13px;color:var(--mut)}
+label.chk{display:flex;gap:8px;align-items:center;margin:8px 0}.chk input{width:auto;margin:0}
+button,a.btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;background:#303842;color:var(--fg);font-size:16px;font-weight:600;text-align:center;text-decoration:none;margin-top:8px}
+.pri{background:var(--ac)!important;color:#111!important}.ok{background:var(--ok)!important;color:#08130c!important}.bad{background:var(--bad)!important}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.mini button{padding:9px;font-size:14px}
+.mut{color:var(--mut);font-size:13px}.warn{color:var(--ac);font-size:13px}
+.big{font-size:28px;font-weight:700}
+#mic{padding:24px;font-size:20px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);padding:6px;gap:6px}
+nav button{margin:0;font-size:14px;padding:13px 2px}nav button.on{background:var(--ac);color:#111}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:10;padding:40px 16px;display:none}#lock.on{display:block}
+#msg{position:fixed;left:12px;right:12px;bottom:76px;background:#000;border:1px solid var(--ac);border-radius:10px;padding:10px;display:none;z-index:9}
+.modal{position:fixed;inset:0;background:#000c;display:none;align-items:center;padding:16px;z-index:8}.modal.on{display:flex}.modal .card{width:100%}
+.page{display:none}.page.on{display:block}
+</style>
+</head>
+<body>
+
+<section id="p-add" class="page">
+  <button id="mic" class="pri">🎤 Começar a ditar</button>
+  <p class="mut" id="heard">Fale um endereço por vez: "Rua Treze de Maio, 250, Centro". Cada fala vira uma entrega.</p>
+  <div class="card">
+    <label>Ou digite o endereço</label><input id="addr" placeholder="Rua, número, bairro">
+    <label>Valor que você recebe nesta e nas próximas (R$)</label><input id="val" inputmode="decimal">
+    <button id="addBtn">Adicionar entrega</button>
+  </div>
+  <h2 id="count"></h2>
+  <div id="list"></div>
+  <button id="start" class="pri">🏍️ Iniciar rota</button>
+</section>
+
+<section id="p-route" class="page"><div id="route"></div></section>
+<section id="p-money" class="page"><div id="money"></div></section>
+
+<section id="p-cfg" class="page">
+  <div class="card">
+    <label>Chave do openrouteservice (grátis em account.heigit.org)</label><input id="c-key" type="password" autocomplete="off">
+    <label>Cidade e estado padrão</label><input id="c-city" placeholder="Cidade, UF">
+  </div>
+  <div class="card"><h2>🏍️ Minha moto</h2>
+    <label>Quantos km faz por litro</label><input id="moto-kml" inputmode="decimal">
+    <label>Combustível</label><select id="moto-fuel"><option value="gasolina">Gasolina</option><option value="etanol">Álcool (etanol)</option></select>
+    <label>Preço do litro que você paga (R$)</label><input id="moto-price" inputmode="decimal">
+  </div>
+  <div class="card"><h2>🚗 Meu carro</h2>
+    <label>Quantos km faz por litro</label><input id="carro-kml" inputmode="decimal">
+    <label>Combustível</label><select id="carro-fuel"><option value="gasolina">Gasolina</option><option value="etanol">Álcool (etanol)</option></select>
+    <label>Preço do litro que você paga (R$)</label><input id="carro-price" inputmode="decimal">
+  </div>
+  <div class="card"><h2>📦 Entregas</h2>
+    <label>Veículo que você usa para entregar</label><select id="c-use"><option value="moto">Moto</option><option value="carro">Carro</option></select>
+    <label class="chk"><input type="checkbox" id="c-back"> A rota termina em casa</label>
+  </div>
+  <div class="card"><h2>🏭 Buscar a mercadoria</h2>
+    <label class="chk"><input type="checkbox" id="c-dep"> Contar o custo de ir buscar (ida e volta)</label>
+    <label>Veículo que você usa para buscar</label><select id="c-pick"><option value="carro">Carro</option><option value="moto">Moto</option></select>
+    <label>Endereço da sua casa</label><input id="c-home">
+    <label>Endereço de onde você busca (depósito)</label><input id="c-depot">
+  </div>
+  <button id="save" class="pri">Salvar ajustes</button>
+  <button id="out">Sair do app</button>
+  <div class="card">
+    <button id="exp">Copiar backup dos dados</button>
+    <button id="imp">Restaurar backup</button>
+  </div>
+  <p class="mut">Os dados ficam só neste celular. Os endereços são enviados ao openrouteservice para calcular a rota. Mapa: © openrouteservice.org, dados © OpenStreetMap.</p>
+</section>
+
+<div id="lock"><div class="card">
+  <h2 id="l-title">Entrar</h2>
+  <label>Usuário</label><input id="l-user" autocomplete="username">
+  <label>Senha</label><input id="l-pass" type="password" autocomplete="current-password">
+  <div id="l-again"><label>Repita a senha</label><input id="l-pass2" type="password" autocomplete="new-password"></div>
+  <button id="l-ok" class="pri">Entrar</button>
+  <button id="l-forgot">Esqueci a senha (apaga tudo deste celular)</button>
+</div></div>
+
+<div id="ask" class="modal"><div class="card">
+  <h2>Vai entregar com o quê hoje?</h2>
+  <button data-v="moto">🏍️ Moto</button><button data-v="carro">🚗 Carro</button><button data-v="">Cancelar</button>
+</div></div>
+
+<div id="msg"></div>
+<nav>
+  <button data-p="add">Pacotes</button><button data-p="route">Rota</button><button data-p="money">Ganhos</button><button data-p="cfg">Ajustes</button>
+</nav>
+
+<script>
+const API='https://api.heigit.org', KEY='entregas.v1';
+const $=s=>document.querySelector(s);
+let S={cfg:{key:'',city:'Amparo, SP',home:'',depot:'',dep:true,back:false,val:0,use:'moto',pick:'carro',moto:{kml:35,fuel:'gasolina',price:6},carro:{kml:10,fuel:'gasolina',price:6}},items:[],run:null,days:[]};
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d)S={...S,...d,cfg:{...S.cfg,...d.cfg}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){msg('Não consegui salvar no celular!')}};
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{v=String(v).replace(/[^\d,.]/g,'');if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');return parseFloat(v)||0};
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const perKm=v=>{const x=S.cfg[v];return x&&x.kml>0?x.price/x.kml:0};
+const today=()=>new Date().toLocaleDateString('pt-BR');
+let tm;function msg(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(tm);tm=setTimeout(()=>m.style.display='none',4500)}
+function go(p){document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));render()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+
+const full=a=>{const c=S.cfg.city.split(',')[0].trim().toLowerCase();return c&&a.toLowerCase().includes(c)?a:a+', '+S.cfg.city};
+
+/* ---- pacotes ---- */
+function add(a){a=a.trim();if(!a)return;S.items.push({id:Date.now()+Math.random(),addr:a,val:num($('#val').value),st:'pend'});save();render();msg('Entrega '+S.items.length+': '+a)}
+$('#addBtn').onclick=()=>{add($('#addr').value);$('#addr').value=''};
+$('#val').onchange=()=>{S.cfg.val=num($('#val').value);save()};
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec,listening=false;
+function micUI(){$('#mic').textContent=listening?'⏹️ Parar de ditar':'🎤 Começar a ditar';$('#mic').className=listening?'bad':'pri'}
+function listen(){
+  rec=new SR();rec.lang='pt-BR';rec.interimResults=true;
+  rec.onresult=e=>{const r=e.results[e.results.length-1];$('#heard').textContent=r[0].transcript;if(r.isFinal){add(r[0].transcript);navigator.vibrate?.(80)}};
+  rec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','network'].includes(e.error)){listening=false;msg(e.error==='network'?'Sem internet para o ditado.':'Libere o microfone para este site.')}};
+  rec.onend=()=>{if(listening)setTimeout(()=>listening&&listen(),250);else micUI()};
+  rec.start();
+}
+$('#mic').onclick=()=>{if(!SR)return msg('Este navegador não tem ditado. Abra no Chrome, ou use o microfone do teclado.');listening=!listening;micUI();if(listening)listen();else rec.stop()};
+
+/* ---- mapa ---- */
+async function call(path,body){
+  const r=await fetch(API+path,{method:body?'POST':'GET',headers:{Authorization:S.cfg.key,...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status===401||r.status===403?'Chave do mapa inválida':r.status===429?'Limite do mapa atingido, espere um minuto':'Erro do mapa '+r.status);
+  return r.json();
+}
+let homeAt=null;
+async function geo(addr){
+  let q='/pelias/v1/search?size=1&boundary.country=BR&text='+encodeURIComponent(full(addr));
+  if(homeAt)q+='&focus.point.lon='+homeAt[0]+'&focus.point.lat='+homeAt[1];
+  const f=(await call(q)).features?.[0];
+  return f?{at:f.geometry.coordinates,found:f.properties.label,exact:f.properties.layer==='address'}:null;
+}
+const here=()=>new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res([p.coords.longitude,p.coords.latitude]),()=>res(null),{enableHighAccuracy:true,timeout:15000})});
+const air=(a,b)=>{const x=(b[0]-a[0])*Math.cos((a[1]+b[1])*Math.PI/360),y=b[1]-a[1];return Math.hypot(x,y)*111.32};
+/* ordem sem o serviço: vizinho mais próximo + 2-opt em linha reta */
+function localOrder(start,list,end){
+  const rest=[...list],out=[];let p=start;
+  while(rest.length){let k=0;rest.forEach((s,i)=>{if(air(p,s.at)<air(p,rest[k].at))k=i});const [n]=rest.splice(k,1);out.push(n);p=n.at}
+  const len=o=>{const pts=[start,...o.map(s=>s.at),...(end?[end]:[])];return pts.slice(1).reduce((t,q,i)=>t+air(pts[i],q),0)};
+  let best=len(out),again=true;
+  for(let pass=0;again&&pass<6;pass++){again=false;
+    for(let i=0;i<out.length-1;i++)for(let j=i+1;j<out.length;j++){
+      const t=[...out.slice(0,i),...out.slice(i,j+1).reverse(),...out.slice(j+1)],l=len(t);
+      if(l<best-1e-6){out.splice(0,out.length,...t);best=l;again=true}}}
+  return out;
+}
+async function km(points){
+  let m=0;
+  for(let i=0;i<points.length-1;i+=49){
+    const part=points.slice(i,i+50);
+    const r=await call('/openrouteservice/v2/directions/driving-car',{coordinates:part,radiuses:part.map(()=>-1)});
+    m+=r.routes[0].summary.distance;
+  }
+  return m/1000;
+}
+
+const askVehicle=()=>new Promise(res=>{const m=$('#ask');m.classList.add('on');
+  m.querySelectorAll('button').forEach(b=>{b.classList.toggle('pri',b.dataset.v===S.cfg.use);b.onclick=()=>{m.classList.remove('on');res(b.dataset.v)}})});
+async function startRoute(){
+  if(!S.cfg.key){go('cfg');return msg('Primeiro coloque a chave do mapa nos Ajustes.')}
+  if(!S.items.some(i=>i.st==='pend'))return msg('Adicione os pacotes primeiro.');
+  const veh=await askVehicle();if(!veh)return;
+  const b=$('#start');b.disabled=true;
+  try{
+    b.textContent='Pegando sua localização…';
+    const gps=await here();
+    let home=null,depot=null;
+    if(S.cfg.home){const g=await geo(S.cfg.home);home=homeAt=g&&g.at}
+    if(S.cfg.depot){const g=await geo(S.cfg.depot);depot=g&&g.at}
+    const start=gps||home;
+    if(!start)throw new Error('Libere a localização ou preencha o endereço de casa');
+    const pend=S.items.filter(i=>i.st==='pend');
+    for(let n=0;n<pend.length;n++){
+      const it=pend[n];if(it.at)continue;
+      b.textContent=`Procurando endereços ${n+1}/${pend.length}…`;
+      Object.assign(it,await geo(it.addr)||{found:null});save();
+      await new Promise(r=>setTimeout(r,700)); /* respeita o limite por minuto */
+    }
+    b.textContent='Montando a melhor ordem…';
+    const ok=pend.filter(i=>i.at),lost=pend.filter(i=>!i.at),end=S.cfg.back?home:null;
+    let order=null;
+    if(ok.length&&ok.length<=50){
+      try{
+        const r=await call('/vroom/v0',{jobs:ok.map((s,i)=>({id:i+1,location:s.at})),vehicles:[{id:1,profile:'driving-car',start,...(end?{end}:{})}]});
+        const o=r.routes[0].steps.filter(s=>s.type==='job').map(s=>ok[(s.id??s.job)-1]);
+        const left=ok.filter(s=>!o.includes(s));order=[...o,...left];
+      }catch(e){msg(e.message+'. Usei a ordem aproximada.')}
+    }
+    order=order||localOrder(start,ok,end);
+    let routeKm=0,depKm=0;
+    try{
+      if(order.length)routeKm=await km([start,...order.map(s=>s.at),...(end?[end]:[])]);
+      if(S.cfg.dep&&home&&depot)depKm=await km([home,depot,home]);
+    }catch(e){msg('Ordem pronta, mas não calculei todos os km: '+e.message)}
+    S.items=[...S.items.filter(i=>i.st!=='pend'),...order,...lost];
+    /* se a rota for refeita no mesmo dia, mantém o que já foi rodado */
+    const p=S.run,done=S.items.filter(i=>i.st!=='pend').length,f=p&&p.n?Math.min(1,done/p.n):0;
+    const oldKm=p?p.routeKm*f:0,oldGas=p?p.routeGas*f:0;
+    S.run={veh,n:done+order.length+lost.length,routeKm:oldKm+routeKm,routeGas:oldGas+routeKm*perKm(veh),depKm,depGas:depKm*perKm(S.cfg.pick),pick:S.cfg.pick};
+    save();go('route');
+  }catch(e){msg(e.message==='Failed to fetch'?'Sem conexão com o mapa.':e.message)}
+  finally{b.disabled=false;b.textContent='🏍️ Iniciar rota'}
+}
+$('#start').onclick=startRoute;
+
+/* ---- ações ---- */
+const find=id=>S.items.findIndex(i=>i.id===id);
+window.act=(what,id)=>{
+  const k=find(id),it=S.items[k];if(!it)return;
+  if(what==='del'){if(!confirm('Apagar a entrega "'+it.addr+'"?'))return;S.items.splice(k,1)}
+  if(what==='edit'){const a=prompt('Endereço',it.addr);if(a===null)return;const v=prompt('Valor (R$)',String(it.val).replace('.',','));
+    if(a.trim()&&a.trim()!==it.addr){it.addr=a.trim();delete it.at;delete it.found}if(v!==null)it.val=num(v)}
+  if(what==='up'&&k>0)[S.items[k-1],S.items[k]]=[S.items[k],S.items[k-1]];
+  if(what==='next'){S.items.splice(k,1);const f=S.items.findIndex(i=>i.st==='pend');S.items.splice(f<0?S.items.length:f,0,it)}
+  if(what==='done'){it.st='done';navigator.vibrate?.(120)}
+  if(what==='fail')it.st='fail';
+  if(what==='undo')it.st='pend';
+  save();render();
+};
+function totals(){
+  const done=S.items.filter(i=>i.st==='done'),sum=a=>a.reduce((t,i)=>t+i.val,0);
+  const u=S.run||{routeKm:0,depKm:0,routeGas:0,depGas:0};
+  return{done,earned:sum(done),all:sum(S.items),km:u.routeKm+u.depKm,gas:u.routeGas+u.depGas,routeGas:u.routeGas,depGas:u.depGas};
+}
+window.endDay=()=>{
+  if(!S.items.length)return;
+  if(!confirm('Encerrar o dia? Os pacotes entregues vão para Ganhos e o que faltou entregar continua na lista.'))return;
+  const t=totals();
+  S.days.unshift({date:today(),n:t.done.length,earned:t.earned,km:t.km,gas:t.gas,routeGas:t.routeGas,depGas:t.depGas,paid:false,list:t.done.map(i=>({a:i.addr,v:i.val}))});
+  S.items=S.items.filter(i=>i.st!=='done').map(i=>({...i,st:'pend'}));S.run=null;save();go('money');
+};
+window.paid=n=>{S.days[n].paid=!S.days[n].paid;save();render()};
+
+/* ---- telas ---- */
+function render(){
+  const pend=S.items.filter(i=>i.st==='pend'),t=totals();
+  $('#count').textContent=S.items.length?`${S.items.length} pacote(s) • ${brl(t.all)}`:'';
+  $('#list').innerHTML=S.items.map((i,n)=>`<div class="card"><b>Entrega ${n+1}</b> ${i.st==='done'?'✅':i.st==='fail'?'❌':''} <span class="mut">${brl(i.val)}</span><div>${esc(i.addr)}</div>
+    <div class="row mini"><button onclick="act('edit',${i.id})">Editar</button><button onclick="act('up',${i.id})">Subir</button><button onclick="act('del',${i.id})">Apagar</button></div></div>`).join('');
+
+  let h='';
+  if(!S.run)h='<div class="card">Adicione os pacotes e toque em <b>Iniciar rota</b>.</div>';
+  else{
+    const c=pend[0];
+    h=`<div class="card"><div class="mut">${t.done.length} de ${S.items.length} entregues • ${brl(t.earned)} de ${brl(t.all)}</div>
+      <div class="mut">Entregas (${S.run.veh}): ${S.run.routeKm.toFixed(1)} km ≈ ${brl(t.routeGas)}</div>
+      <div class="mut">Buscar (${S.run.pick}): ${S.run.depKm.toFixed(1)} km ≈ ${brl(t.depGas)}</div>
+      <div><b>Limpo previsto no dia: ${brl(t.all-t.gas)}</b></div></div>`;
+    if(c){
+      const warn=!c.found?'⚠️ Não achei no mapa. Ficou no fim: confira o endereço.':!c.exact?'⚠️ Achei só aproximado: '+esc(c.found):'';
+      h+=`<div class="card"><div class="mut">PRÓXIMA ENTREGA</div><div class="big">${esc(c.addr)}</div><div class="warn">${warn}</div>
+      <a class="btn pri" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=${S.run.veh==='carro'?'driving':'two-wheeler'}&dir_action=navigate&destination=${encodeURIComponent(full(c.addr))}">🧭 Abrir no Google Maps</a>
+      <button class="ok" onclick="act('done',${c.id})">✅ Entreguei</button><button class="bad" onclick="act('fail',${c.id})">Não consegui entregar</button></div>`;
+    }else h+='<div class="card big">Rota terminada 🎉</div>';
+    h+=S.items.filter(i=>i!==c).map(i=>`<div class="card">${i.st==='done'?'✅':i.st==='fail'?'❌':'⏳'} ${esc(i.addr)}<div class="mini">${i.st==='pend'?`<button onclick="act('next',${i.id})">Fazer agora</button>`:`<button onclick="act('undo',${i.id})">Desfazer</button>`}</div></div>`).join('');
+    h+='<button onclick="endDay()">Encerrar o dia</button>';
+  }
+  $('#route').innerHTML=h;
+
+  const due=S.days.filter(d=>!d.paid).reduce((x,d)=>x+d.earned,0);
+  $('#money').innerHTML=`<div class="card"><div class="mut">A RECEBER</div><div class="big">${brl(due+t.earned)}</div><div class="mut">inclui ${brl(t.earned)} do dia em aberto</div></div>`+
+    (S.run?`<div class="card"><div class="mut">LIMPO HOJE (até agora)</div><div class="big">${brl(t.earned-t.gas)}</div><div class="mut">${brl(t.earned)} entregue − ${brl(t.routeGas)} entregas − ${brl(t.depGas)} busca</div></div>`:'')+
+    S.days.map((d,n)=>`<div class="card"><b>${d.date}</b> • ${d.n} entrega(s)<div class="big">${brl(d.earned)}</div>
+      <div class="mut">${d.km.toFixed(1)} km • entregas ≈ ${brl(d.routeGas)} • busca ≈ ${brl(d.depGas)}</div><div><b>Limpo: ${brl(d.earned-d.gas)}</b></div>
+      <button class="${d.paid?'ok':''}" onclick="paid(${n})">${d.paid?'✅ Recebido (toque para desfazer)':'Marcar como recebido'}</button></div>`).join('');
+}
+
+/* ---- ajustes ---- */
+const VEH=['moto','carro'],TXT=['key','city','home','depot','use','pick'];
+function fill(){for(const k of TXT)$('#c-'+k).value=S.cfg[k];$('#c-dep').checked=S.cfg.dep;$('#c-back').checked=S.cfg.back;
+  for(const v of VEH)for(const k of ['kml','fuel','price'])$('#'+v+'-'+k).value=k==='fuel'?S.cfg[v][k]:String(S.cfg[v][k]).replace('.',',');
+  $('#val').value=S.cfg.val?String(S.cfg.val).replace('.',','):''}
+$('#save').onclick=()=>{const c=S.cfg;for(const k of TXT)c[k]=$('#c-'+k).value.trim();
+  for(const v of VEH)c[v]={kml:num($('#'+v+'-kml').value),fuel:$('#'+v+'-fuel').value,price:num($('#'+v+'-price').value)};
+  c.dep=$('#c-dep').checked;c.back=$('#c-back').checked;homeAt=null;save();msg('Ajustes salvos.');go('add')};
+$('#exp').onclick=()=>navigator.clipboard.writeText(JSON.stringify({...S,cfg:{...S.cfg,key:''}})).then(()=>msg('Backup copiado. Cole em uma conversa sua do WhatsApp.'),()=>msg('Não consegui copiar.'));
+$('#imp').onclick=()=>{const t=prompt('Cole o backup');if(!t)return;try{const d=JSON.parse(t);if(!Array.isArray(d.items)||!Array.isArray(d.days))throw 0;const key=S.cfg.key;S={...d,cfg:{...S.cfg,...d.cfg,key}};save();fill();go('money')}catch(e){msg('Backup inválido.')}};
+
+/* ---- login: trava local do app neste celular ---- */
+const SESSION=KEY+'.ate',LOGIN=KEY+'.login',DAY=12*3600*1000;
+const hash=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const login=()=>localStorage.getItem(LOGIN);
+function lock(){const has=login();$('#l-title').textContent=has?'Entrar':'Crie seu login';$('#l-again').style.display=has?'none':'block';$('#l-forgot').style.display=has?'block':'none';$('#l-pass').value=$('#l-pass2').value='';$('#lock').classList.toggle('on',!(has&&+localStorage.getItem(SESSION)>Date.now()))}
+$('#l-ok').onclick=async()=>{const u=$('#l-user').value.trim(),p=$('#l-pass').value,has=login();
+  if(!u||p.length<4)return msg('Preencha o usuário e uma senha com 4 ou mais caracteres.');
+  const h=await hash(u.toLowerCase()+':'+p);
+  if(!has){if(p!==$('#l-pass2').value)return msg('As senhas não são iguais.');localStorage.setItem(LOGIN,h)}
+  else if(h!==has)return msg('Usuário ou senha errados.');
+  localStorage.setItem(SESSION,Date.now()+DAY);$('#l-pass').value=$('#l-pass2').value='';$('#lock').classList.remove('on')};
+$('#l-forgot').onclick=()=>{if(!confirm('Isso apaga entregas, ganhos e ajustes deste celular. Continuar?'))return;[KEY,LOGIN,SESSION].forEach(k=>localStorage.removeItem(k));location.reload()};
+$('#out').onclick=()=>{localStorage.removeItem(SESSION);lock()};
+lock();
+fill();go(S.cfg.key?(S.run?'route':'add'):'cfg');
+</script>
+</body>
+</html>
