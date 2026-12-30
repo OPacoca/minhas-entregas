@@ -134,7 +134,8 @@ function folhaEndereco(i){
     salvar();desenhar()});
 }
 /* valor do pacote: botões com os valores de Ajustes, ou digita outro */
-const campoValor=(val,tipo)=>`<div class="campo"><span>Valor do pacote</span>${S.cfg.valores.length?`<div class="chips">${S.cfg.valores.map((x,k)=>`<button type="button" data-act="por-valor" data-k="${k}" aria-pressed="${x.v===val&&(x.n===tipo||!tipo)}">${esc(x.n)} <b>${reais(x.v)}</b></button>`).join('')}</div>`:''}<input inputmode="numeric" enterkeyhint="done" data-reais data-valor data-tipo="${esc(tipo||'')}" value="${virgula(val)}" aria-label="Valor do pacote"></div>`;
+const campoValor=(val,tipo)=>{const l=S.cfg.valores,qual=l.findIndex(x=>x.v===val&&(x.n===tipo||!tipo)),k=qual<0?l.findIndex(x=>x.v===val):qual,solto=!l.length||k<0;
+  return`<div class="campo"><span>Valor do pacote</span>${l.length?`<div class="chips">${l.map((x,i)=>`<button type="button" data-act="por-valor" data-k="${i}" aria-pressed="${i===k}">${esc(x.n)} <b>${reais(x.v)}</b></button>`).join('')}<button type="button" data-act="outro-valor" aria-pressed="${solto}">Outro</button></div>`:''}<input inputmode="numeric" enterkeyhint="done" data-reais data-valor data-tipo="${esc(l[k]?.n||'')}" value="${virgula(val)}" aria-label="Outro valor" ${solto?'':'hidden'}></div>`};
 function leValor(raiz){const e=raiz.querySelector('[data-valor]'),val=numero(e.value),x=S.cfg.valores.find(x=>x.n===e.dataset.tipo&&x.v===val)||S.cfg.valores.find(x=>x.v===val);return{val,tipo:x?.n||''}}
 function folhaValor(){
   abrirFolha(`<h2>Quanto recebo por pacote</h2><form><label class="campo"><span>Valor</span><input id="v-val" inputmode="numeric" data-reais value="${S.cfg.val?virgula(S.cfg.val):''}"><small>Vale para os próximos. Paga valores diferentes? Cadastre todos em Ajustes.</small></label>
@@ -416,7 +417,8 @@ const FAZ={
   dia(b){diaAberto=b.dataset.d;sim={};ir('dia')},'mais-dias'(){mostraDias+=60;const y=scrollY;telaGanhos();scrollTo(0,y)},
   'sim-veh'(b){sim.veh=b.dataset.v;telaDia(true)},'sim-pick'(b){sim.pick=b.dataset.v;telaDia(true)},
   async 'apagar-dia'(){const d=diaAberto;if(!await perguntar('Apagar este dia?',`As entregas e os valores de ${porExtenso(d)} somem dos seus ganhos. Não dá para desfazer.`,'Apagar dia',true))return;S.days=S.days.filter(x=>x.date!==d);salvar();ir('ganhos');aviso('Dia apagado.')},
-  'por-valor'(b){const x=S.cfg.valores[b.dataset.k],e=b.closest('.campo').querySelector('[data-valor]');e.value=virgula(x.v);e.dataset.tipo=x.n;b.parentNode.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b))},
+  'por-valor'(b){const x=S.cfg.valores[b.dataset.k],e=b.closest('.campo').querySelector('[data-valor]');e.value=virgula(x.v);e.dataset.tipo=x.n;e.hidden=true;b.parentNode.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b))},
+  'outro-valor'(b){const e=b.closest('.campo').querySelector('[data-valor]');b.parentNode.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));e.hidden=false;e.dataset.tipo='';e.focus()},
   'usar-valor'(b){const x=S.cfg.valores[b.dataset.k];S.cfg.val=x.v;S.cfg.tipo=x.n;salvar();document.querySelectorAll('.valor-lista button').forEach(q=>q.setAttribute('aria-pressed',q===b))},
   'mais-valor'(){$('#valores').insertAdjacentHTML('beforeend',linhaValor({n:'',v:0}));mascara($('#valores'));$('#valores').lastElementChild.querySelector('input').focus()},
   'tira-valor'(b){b.closest('.linha-valor').remove();if(!$('#valores').children.length)$('#valores').innerHTML=linhaValor({n:'',v:0});mascara($('#valores'));if(lerAjustes())aviso('Salvo.')},

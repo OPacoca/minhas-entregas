@@ -81,8 +81,8 @@ export function escolherLugar(o){return new Promise(fim=>{
       <form class="confere"><p class="apoio" id="b-dica" role="status">Procurando no mapa</p>
       <label class="campo"><span>Endereço</span><input id="b-rua" enterkeyhint="done" autocomplete="off" value="${esc(x.pronto||[x.rua,x.bairro,x.cidade&&x.cidade!==cid?`${x.cidade}, ${x.uf}`:''].filter(Boolean).join(', '))}" placeholder="Dê um nome para este lugar"></label>
       ${x.pronto||x.aqui?'':`<label class="campo"><span>Número</span><input id="b-n" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${esc(x.n||'')}" placeholder="Sem número"></label>`}
-      ${o.entrega?`<label class="campo"><span>Complemento</span><input id="b-comp" enterkeyhint="done" autocomplete="off" value="${esc(comp)}" placeholder="Apartamento, bloco, fundos, referência"></label>${o.entrega.campo()}`:''}
-      <div class="passos"><button class="bt faixa">Confirmar este lugar</button><button type="button" class="bt" data-b="outro">Buscar outro endereço</button></div></form>`;
+      ${o.entrega?`${o.entrega.campo()}<label class="campo"><span>Complemento</span><input id="b-comp" enterkeyhint="done" autocomplete="off" value="${esc(comp)}" placeholder="Apartamento, bloco, fundos, referência"></label>`:''}
+      <button type="button" class="link" data-b="outro">Buscar outro endereço</button><div class="pe"><button class="bt faixa">${o.entrega?o.at?'Salvar entrega':'Adicionar entrega':'Confirmar este lugar'}</button></div></form>`;
     o.entrega?.liga(d);
     d.scrollTop=0;setTimeout(()=>{if(meu===vez)d.scrollTop=0},400); /* o teclado fechando empurra a tela */
     d.querySelector('[data-b=volta]').onclick=d.querySelector('[data-b=outro]').onclick=procurar;
