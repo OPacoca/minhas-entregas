@@ -76,17 +76,22 @@ button{cursor:pointer}
 
 /* rota */
 #pg-rota{padding:0 0 calc(var(--barra) + var(--fundo))}
-#mapa{position:relative;height:44vh;min-height:270px;background:#dde5ee}
+#mapa{position:relative;height:47vh;min-height:280px;background:#dde5ee}
 #mapa .maplibregl-map,#gl{position:absolute;inset:0;font-family:inherit}
 #croqui{position:absolute;inset:0;width:100%;height:100%}
-#pg-rota.guiando #mapa{height:30vh;min-height:190px}
+#pg-rota.guiando #mapa{height:32vh;min-height:210px}
+#pg-rota #mapa.grande{height:74vh}
 #pg-rota.semrota #mapa{display:none}
 .painel{position:relative;z-index:2;background:var(--chao);padding:18px 18px 28px}
 #pg-rota:not(.semrota) .painel{margin-top:-18px;border-radius:18px 18px 0 0}
-.pino{width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:var(--placa);border:2px solid #fff;box-shadow:0 2px 5px #0006;display:grid;place-items:center}
-.pino span{transform:rotate(45deg);color:#fff;font-weight:800;font-size:13px;line-height:1;padding-top:2px}
-.pino.prox{background:var(--faixa);width:38px;height:38px}.pino.prox span{color:#1d1700;font-size:16px}
+.pino{width:29px;height:29px;border-radius:50%;background:var(--placa);border:2.5px solid #fff;box-shadow:0 1px 2px #0c1a3355,0 3px 8px #0c1a3345;display:grid;place-items:center}
+.pino span{color:#fff;font-weight:800;font-size:14px;line-height:1;padding-top:2px}
 .pino.ok{background:var(--verde)}.pino.nao{background:var(--vermelho)}
+.pino.ok,.pino.nao{width:23px;height:23px;border-width:2px}.pino.ok span,.pino.nao span{font-size:11px}
+.pino.prox{width:44px;height:44px;border-width:3px;border-radius:50% 50% 50% 5px;transform:translateY(-9px) rotate(-45deg);background:var(--faixa)}
+.pino.prox span{transform:rotate(45deg);color:#1d1700;font-size:19px}
+.ampliar{position:absolute;z-index:3;right:12px;top:calc(12px + env(safe-area-inset-top,0px));width:46px;height:46px;border:0;border-radius:12px;background:var(--papel);display:grid;place-items:center;box-shadow:0 2px 8px #0c1a3340}
+.ampliar[aria-pressed=true]{background:var(--asfalto);color:#fff}
 .eu{width:20px;height:20px;border-radius:50%;background:#1f7bff;border:3px solid #fff;box-shadow:0 0 0 6px #1f7bff33,0 1px 4px #0006}
 .lar{width:30px;height:30px;border-radius:8px;background:var(--asfalto);color:#fff;display:grid;place-items:center;border:2px solid #fff}.lar .ic{width:16px;height:16px}
 

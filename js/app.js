@@ -1,6 +1,6 @@
 import{reais,virgula,numero,iso,dia,porExtenso,tempo,hora,quilometros,soma,periodo,faixa,partes}from'./contas.js';
 import*as R from'./rotas.js';
-import{mostrar}from'./mapa.js';
+import{mostrar,enquadrar}from'./mapa.js';
 
 const CHAVE='entregas.v1',LOGIN=CHAVE+'.login',SESSAO=CHAVE+'.ate';
 const $=s=>document.querySelector(s);
@@ -118,7 +118,7 @@ function folhaValor(){
 }
 
 /* ---------- rota ----------
-   run: {data, saiu, veh, pick, ordem:[ids], trechos:{id:{km,seg}}, volta, linha, ini, casa, aprox, semMapa, kmAntes, custoAntes, depKm, velha} */
+   run: {data, saiu, veh, pick, ordem:[ids], trechos:{id:{km,seg,pts}}, volta, ini, casa, aprox, semMapa, kmAntes, custoAntes, depKm, velha} */
 const gps=()=>new Promise(ok=>{if(!navigator.geolocation)return ok(null);navigator.geolocation.getCurrentPosition(p=>ok([p.coords.longitude,p.coords.latitude]),()=>ok(null),{enableHighAccuracy:true,timeout:15000,maximumAge:20000})});
 async function lugar(endereco,perto){
   if(!endereco)return null;const k=comCidade(endereco);
@@ -136,7 +136,7 @@ async function calcular(manter){
   if(!pendentes().length)return aviso('Adicione os pacotes primeiro.');
   const antes=S.run,saiu=!!antes?.saiu,veh=antes?.veh||S.cfg.use;
   const ja=saiu?rodado(antes):{km:0,custo:0};
-  const run={data:saiu?antes.data:iso(),saiu,veh,pick:S.cfg.pick,ordem:[],trechos:{},volta:null,linha:[],ini:null,casa:null,aprox:false,kmAntes:ja.km,custoAntes:ja.custo,depKm:saiu?antes.depKm:0};
+  const run={data:saiu?antes.data:iso(),saiu,veh,pick:S.cfg.pick,ordem:[],trechos:{},volta:null,ini:null,casa:null,aprox:false,kmAntes:ja.km,custoAntes:ja.custo,depKm:saiu?antes.depKm:0};
   try{
     if(!S.cfg.key)run.semMapa=true;
     else{
@@ -161,7 +161,7 @@ async function calcular(manter){
         const c=await R.caminho([run.ini,...ordem.map(i=>i.at),...(fim?[fim]:[])]);
         ordem.forEach((i,k)=>run.trechos[i.id]=c.trechos[k]);
         if(fim)run.volta=c.trechos.at(-1);
-        run.linha=c.linha;run.aprox=c.aprox;
+        run.aprox=c.aprox;
       }
       if(!saiu&&dep&&casa&&!S.days.some(d=>d.date===run.data&&d.depGas>0)){
         const k='dep|'+casa+'|'+dep;
@@ -186,7 +186,7 @@ function numeros(){
 }
 function telaRota(){
   const r=S.run,pg=$('#pg-rota'),el=$('#painel'),pend=pendentes();
-  pg.classList.toggle('semrota',!r||r.semMapa||!r.linha.length);pg.classList.toggle('guiando',!!r?.saiu);pg.classList.toggle('previa',!!r&&!r.saiu);
+  pg.classList.toggle('semrota',!r||r.semMapa||!Object.keys(r.trechos).length);pg.classList.toggle('guiando',!!r?.saiu);pg.classList.toggle('previa',!!r&&!r.saiu);
   if(!r){el.innerHTML=`<div class="topo"><h1>Rota</h1></div><p class="apoio" style="margin-bottom:18px">${pend.length?'Os pacotes estão na lista. Falta calcular o caminho.':'Adicione os pacotes e o app monta o caminho, com tempo e ganho.'}</p><button class="bt azul" data-act="${pend.length?'ver-rota':'pacotes'}">${pend.length?ic('rota')+'Ver rota':ic('pacote')+'Adicionar pacotes'}</button>`;return}
   const x=numeros(),feitos=S.items.filter(i=>i.st==='done').length,atual=r.saiu?pend[0]:null;
   const semLugar=pend.filter(i=>!r.trechos[i.id]).length;
@@ -218,9 +218,13 @@ function telaRota(){
     ${r.semMapa?'<div class="recado">Rota sem a chave do mapa: o combustível não foi descontado.</div>':''}<dl class="conta"><div><dt>Ganho</dt><dd>${reais(x.feito)}</dd></div><div><dt>Combustível da rota</dt><dd>− ${reais(x.custo)}</dd></div>${x.dep?`<div><dt>Buscar no depósito</dt><dd>− ${reais(x.dep)}</dd></div>`:''}<div class="total"><dt>Limpo</dt><dd class="${l<0?'vermelho':'verde'}">${reais(l)}</dd></div></dl>
     <button class="bt faixa" data-act="encerrar">Encerrar o dia</button><h2 style="margin-top:26px">Paradas</h2>${lista}`;
   }
-  if(!r.semMapa&&r.linha.length){
+  if(!r.semMapa&&Object.keys(r.trechos).length){
+    const fase=id=>!r.saiu?'agora':item(id)?.st!=='pend'?'feito':atual&&id===atual.id?'agora':'depois';
+    const trechos=r.ordem.filter(id=>r.trechos[id]&&item(id)).map(id=>({fase:fase(id),pts:r.trechos[id].pts}));
+    if(r.volta)trechos.push({fase:r.saiu?(pend.length?'depois':'agora'):'agora',pts:r.volta.pts});
+    if(!trechos.length)return;
     const pontos=[{at:r.ini,tipo:'eu'},...S.items.map((i,k)=>({i,k})).filter(({i})=>i.at&&!i.cidade).map(({i,k})=>({at:i.at,n:k+1,tipo:i===atual?'prox':i.st==='done'?'ok':i.st==='fail'?'nao':''})),...(r.volta&&r.casa?[{at:r.casa,tipo:'casa'}]:[])];
-    mostrar({linha:r.linha,pontos,foco:atual&&r.trechos[atual.id]?atual.at:null});
+    mostrar({trechos,pontos,foco:atual&&r.trechos[atual.id]?atual.at:null});
   }
 }
 async function encerrar(){
@@ -287,6 +291,7 @@ const FAZ={
   digitar(){pararDitado();folhaEndereco()},valor(){pararDitado();folhaValor()},
   abrir(b){pararDitado();const i=item(b.dataset.id);if(i)folhaEndereco(i)},
   'ver-rota'(){pararDitado();if(S.run&&!S.run.velha&&!S.run.semMapa&&pendentes().every(i=>S.run.ordem.includes(i.id)))return ir('rota');calcular()},
+  ampliar(b){const g=$('#mapa').classList.toggle('grande');b.setAttribute('aria-pressed',g);b.setAttribute('aria-label',g?'Diminuir o mapa':'Ampliar o mapa');enquadrar()},
   pacotes(){ir('pacotes')},ajustes(){ir('ajustes')},
   veiculo(b){S.run.veh=b.dataset.v;salvar();const y=scrollY;telaRota();scrollTo(0,y)},
   iniciar(){S.run.saiu=true;S.run.data=iso();horarios();salvar();ir('rota')},

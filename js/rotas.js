@@ -42,21 +42,20 @@ export async function melhorOrdem(ini,lista,fim){
   }catch(e){if(e.fatal)throw e}
   return ordemLocal(ini,lista,fim);
 }
-/* devolve o desenho e um trecho {km,seg} entre cada par de pontos */
+/* devolve o desenho e um trecho {km,seg,pts} entre cada par de pontos */
 export async function caminho(pontos){
-  const linha=[],trechos=[];let aprox=false;
+  const trechos=[];let aprox=false;const curto=l=>l.map(([x,y])=>[+x.toFixed(5),+y.toFixed(5)]);
   for(let i=0;i<pontos.length-1;i+=49){
     const p=pontos.slice(i,i+50);
     try{
       const f=(await chama('/openrouteservice/v2/directions/driving-car/geojson',{coordinates:p,radiuses:p.map(()=>-1)})).features[0];
-      linha.push(...f.geometry.coordinates);
-      const s=f.properties.segments||[];
-      for(let k=0;k<p.length-1;k++)trechos.push({km:(s[k]?.distance||0)/1000,seg:s[k]?.duration||0});
+      const s=f.properties.segments||[],l=f.geometry.coordinates,w=f.properties.way_points||[];
+      for(let k=0;k<p.length-1;k++){const t=l.slice(w[k],w[k+1]+1);trechos.push({km:(s[k]?.distance||0)/1000,seg:s[k]?.duration||0,pts:curto(t.length>1?t:[p[k],p[k+1]])})}
     }catch(e){
       if(e.fatal)throw e;
-      aprox=true;linha.push(...p);
-      for(let k=0;k<p.length-1;k++){const km=reta(p[k],p[k+1])*1.35;trechos.push({km,seg:km/28*3600})}
+      aprox=true;
+      for(let k=0;k<p.length-1;k++){const km=reta(p[k],p[k+1])*1.35;trechos.push({km,seg:km/28*3600,pts:curto([p[k],p[k+1]])})}
     }
   }
-  return{linha:linha.map(([x,y])=>[+x.toFixed(5),+y.toFixed(5)]),trechos,aprox};
+  return{trechos,aprox};
 }
