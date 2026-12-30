@@ -23,18 +23,20 @@ function croqui(d){
 /* limpa o mapa base: chão claro, ruas brancas, avenidas em amarelo suave, sem comércio e prédios 3D */
 async function estilo(){
   const r=await fetch(ESTILO);if(!r.ok)throw new Error('mapa '+r.status);const s=await r.json();
-  const some=/^(natural_earth|building-3d|poi_|road_area_pattern|landuse_(pitch|track|hospital|school|cemetery)|landcover_(sand|wetland)|park_outline|.*hatching|highway-name-path|highway-shield-us|road_shield_us|airport|boundary_)/;
+  const some=/^(natural_earth|building-3d|poi_|road_area_pattern|landuse_(pitch|track|hospital|school|cemetery)|landcover_(sand|wetland|grass)|park$|park_outline|.*hatching|highway-name-path|highway-shield-us|road_shield_us|airport|boundary_)/;
   s.layers=s.layers.filter(l=>!some.test(l.id));
   for(const l of s.layers){const i=l.id,p=l.paint=l.paint||{};
-    if(i==='background')p['background-color']='#eff2f5';
-    else if(i==='landuse_residential'){p['fill-color']='#e9edf1';p['fill-opacity']=1}
-    else if(/^(park|landcover_(wood|grass))$/.test(i)){delete p['fill-pattern'];delete p['fill-outline-color'];p['fill-color']='#cfe6cd';p['fill-opacity']=i==='landcover_grass'?.55:.75}
+    if(i==='background')p['background-color']='#e6ebf0';
+    else if(i==='landuse_residential'){p['fill-color']='#dfe5ec';p['fill-opacity']=1}
+    else if(i==='landcover_wood'){p['fill-color']='#cbe5c8';p['fill-opacity']=.5}
     else if(i==='water')p['fill-color']='#a8d0f2';
     else if(/^waterway_(river|other|tunnel)$/.test(i))p['line-color']='#a8d0f2';
     else if(i==='building'){p['fill-color']='#dde3ea';delete p['fill-outline-color']}
     else if(/^(road|bridge|tunnel)_/.test(i)&&l.type==='line'){
       const forte=/motorway|trunk_primary/.test(i),media=/secondary|link/.test(i),borda=/casing/.test(i);
+      if(borda&&!forte&&!media)l.minzoom=14.5; /* de longe, a borda escurece as ruas pequenas */
       p['line-color']=/rail/.test(i)?'#c3cbd5':/path/.test(i)?'#d3dae2':borda?(forte?'#e3bf62':media?'#e2d3a3':'#d3dae3'):forte?'#ffe08f':media?'#fff3cb':'#ffffff';
+      if(/^(road|tunnel)_minor$|^bridge_street$/.test(i)){p['line-width']=['interpolate',['exponential',1.4],['zoom'],11.5,.8,13,2.6,14.5,5,16,10,18,22];p['line-opacity']=1}
       delete p['line-dasharray'];
     }else if(l.type==='symbol'&&l.layout?.['text-field']&&!/shield/.test(i)){
       p['text-color']=/water/.test(i)?'#4a7fae':/^highway/.test(i)?'#56657a':'#2b3a4f';p['text-halo-color']='#ffffff';p['text-halo-width']=1.6;p['text-halo-blur']=0;
@@ -51,7 +53,7 @@ function pinta(){
   if(mapa.getSource('rota'))mapa.getSource('rota').setData(g);
   else{
     mapa.addSource('rota',{type:'geojson',data:g});mapa.addImage('seta',seta(),{pixelRatio:3});
-    const antes=mapa.getStyle().layers.find(l=>l.type==='symbol')?.id,lj={'line-join':'round','line-cap':'round','line-sort-key':['get','o']};
+    const antes=mapa.getStyle().layers.find(l=>l.type==='symbol'&&l.layout?.['text-field'])?.id,lj={'line-join':'round','line-cap':'round','line-sort-key':['get','o']};
     const cor=b=>['match',['get','fase'],'agora',b?COR.borda:COR.agora,'depois',b?COR.depoisBorda:COR.depois,b?COR.feitoBorda:COR.feito];
     const larg=(a,b)=>['interpolate',['linear'],['zoom'],11,a,16,b];
     mapa.addLayer({id:'rota-borda',type:'line',source:'rota',layout:lj,paint:{'line-color':cor(true),'line-width':larg(6,12)}},antes);
