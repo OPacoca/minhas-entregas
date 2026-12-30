@@ -59,3 +59,11 @@ export async function caminho(pontos){
   }
   return{trechos,aprox};
 }
+/* lista de sugestões enquanto digita */
+export async function sugerir(texto,perto){
+  let q='/pelias/v1/autocomplete?size=8&boundary.country=BR&layers=address,street,venue,neighbourhood,locality&text='+encodeURIComponent(texto);
+  if(perto)q+=`&focus.point.lon=${perto[0].toFixed(4)}&focus.point.lat=${perto[1].toFixed(4)}`;
+  return((await chama(q)).features||[]).map(f=>{const p=f.properties;return{
+    rua:p.layer==='address'?p.street||p.name:p.name,n:p.housenumber||'',bairro:p.neighbourhood||p.borough||'',cidade:p.locality||p.localadmin||p.county||'',uf:p.region_a||'',
+    at:f.geometry.coordinates,exato:p.layer==='address'||p.layer==='venue'}});
+}

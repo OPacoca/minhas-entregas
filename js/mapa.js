@@ -69,14 +69,17 @@ function pinta(){
 }
 export function enquadrar(duration=400){if(!pronto||!ultimo)return;mapa.resize();mapa.fitBounds(enquadra(ultimo),{padding:{top:70,bottom:46,left:44,right:44},maxZoom:16.2,duration})}
 
+async function carregar(){
+  gl=gl||await import('../vendor/maplibre-gl.mjs');
+  if(!document.querySelector('link[data-gl]')){const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/maplibre-gl.css';l.dataset.gl=1;document.head.prepend(l);await new Promise(r=>{l.onload=l.onerror=r})}
+}
 export async function mostrar(d){
   ultimo=d;
   if(falhou)return croqui(d);
   if(mapa)return pinta();
   croqui(d);
   try{
-    gl=gl||await import('../vendor/maplibre-gl.mjs');
-    if(!document.querySelector('link[data-gl]')){const l=document.createElement('link');l.rel='stylesheet';l.href='vendor/maplibre-gl.css';l.dataset.gl=1;document.head.prepend(l);await new Promise(r=>{l.onload=l.onerror=r})}
+    await carregar();
     const st=await estilo();
     if(mapa)return pinta();
     const alvo=no('');alvo.id='gl';caixa().prepend(alvo);
@@ -90,4 +93,14 @@ export async function mostrar(d){
       const a=caixa().querySelector('.maplibregl-ctrl-attrib');a?.classList.remove('maplibregl-compact-show');a?.removeAttribute('open')});
     mapa.on('error',e=>console.warn('mapa',e.error?.message));
   }catch(e){console.warn(e);falhou=true;mapa=null;croqui(ultimo)}
+}
+
+/* mapa para acertar um ponto: o pino fica parado no meio e a pessoa arrasta o mapa */
+export async function mapaDeEscolha(alvo,at,zoom){
+  await carregar();
+  const m=new gl.Map({container:alvo,style:await estilo(),center:at,zoom,attributionControl:false,dragRotate:false,pitchWithRotate:false});
+  m.touchZoomRotate.disableRotation();m.addControl(new gl.AttributionControl({compact:true}),'top-left');
+  m.addControl(new gl.NavigationControl({showCompass:false}),'top-right');
+  m.once('style.load',()=>{const a=alvo.querySelector('.maplibregl-ctrl-attrib');a?.classList.remove('maplibregl-compact-show');a?.removeAttribute('open')});
+  return{centro:()=>{const c=m.getCenter();return[c.lng,c.lat]},ir:c=>m.easeTo({center:c,zoom:17}),fim:()=>m.remove()};
 }

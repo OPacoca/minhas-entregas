@@ -1,6 +1,7 @@
 import{reais,virgula,numero,iso,dia,porExtenso,tempo,hora,quilometros,soma,periodo,faixa,partes}from'./contas.js';
 import*as R from'./rotas.js';
 import{mostrar,enquadrar}from'./mapa.js';
+import{escolherLugar,cepDe}from'./busca.js';
 
 const CHAVE='entregas.v1',LOGIN=CHAVE+'.login',SESSAO=CHAVE+'.ate';
 const $=s=>document.querySelector(s);
@@ -9,7 +10,7 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const NOME={moto:'moto',carro:'carro'};
 
 /* ---------- dados ---------- */
-const PADRAO={key:'',city:'Amparo, SP',home:'',depot:'',dep:true,back:false,val:0,use:'moto',pick:'carro',stop:3,cut:15,pay1:20,pay2:5,
+const PADRAO={key:'',city:'Amparo, SP',home:'',homeAt:null,depot:'',depotAt:null,dep:true,back:false,val:0,use:'moto',pick:'carro',stop:3,cut:15,pay1:20,pay2:5,
   moto:{kml:35,fuel:'gasolina',price:6},carro:{kml:10,fuel:'gasolina',price:6}};
 function carregar(d){
   d=d||{};const c=d.cfg||{};
@@ -30,7 +31,7 @@ const comCidade=a=>{const c=S.cfg.city.split(',')[0].trim().toLowerCase();return
 let tAviso;function aviso(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tAviso);tAviso=setTimeout(()=>e.classList.remove('on'),4500)}
 const espera=t=>{$('#espera').classList.toggle('on',!!t);if(t)$('#espera-txt').textContent=t};
 const folha=$('#folha');
-function abrirFolha(html){folha.innerHTML=html;mascara(folha);folha.showModal()}
+function abrirFolha(html){folha.innerHTML=html;mascara(folha);const h=folha.querySelector('h2');h.tabIndex=-1;h.autofocus=true;folha.showModal();folha.scrollTop=0}
 folha.onclick=e=>{if(e.target===folha)folha.close()};
 function perguntar(titulo,texto,sim,perigo){return new Promise(res=>{
   abrirFolha(`<h2>${titulo}</h2><p>${texto}</p><div class="passos"><button class="bt ${perigo?'perigo':'faixa'}" value="s">${sim}</button><button class="bt" value="n">Voltar</button></div>`);
@@ -41,7 +42,11 @@ function mascara(raiz){raiz.querySelectorAll('[data-reais]').forEach(e=>{e.place
 
 /* ---------- navegação ---------- */
 let pagina='';
-function ir(p){
+/* o botão voltar do celular leva para Pacotes, em vez de sair do app */
+addEventListener('popstate',()=>ir('pacotes',true));
+function ir(p,voltou){
+  if(pagina==='ajustes'&&p!=='ajustes')lerAjustes();
+  if(!voltou&&p!==pagina){if(p==='pacotes'){if(history.state?.pg){pagina='pacotes';return history.back()}}else history[history.state?.pg?'replaceState':'pushState']({pg:p},'')}
   pagina=p;document.querySelectorAll('.pg').forEach(e=>e.classList.toggle('on',e.id==='pg-'+p));
   document.querySelectorAll('.barra button').forEach(b=>b.dataset.pg===p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   if(p!=='pacotes')pararDitado();
@@ -51,10 +56,10 @@ function ir(p){
 function desenhar(){({pacotes:telaPacotes,rota:telaRota,ganhos:telaGanhos})[pagina]?.()}
 
 /* ---------- pacotes ---------- */
-function novo(texto){
+function novo(texto,at){
   texto=texto.trim().replace(/[.]$/,'');if(!texto)return;
   texto=texto[0].toUpperCase()+texto.slice(1);
-  S.items.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),addr:texto,val:S.cfg.val,st:'pend'});
+  S.items.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),addr:texto,val:S.cfg.val,st:'pend',...(at?{at,exato:true,fixo:true}:{})});
   if(S.run)S.run.velha=true;
   salvar();
 }
@@ -64,14 +69,15 @@ function linhaParada(i,n,extra=''){
   const bola=i.st==='done'?`<span class="num ok">${ic('ok')}</span>`:i.st==='fail'?`<span class="num nao">${ic('x')}</span>`:`<span class="num ${extra}">${n}</span>`;
   return`<li class="${i.st==='pend'?'':'feita'}">${bola}<button class="par" data-act="abrir" data-id="${i.id}"><span><span class="rua">${esc(p.rua)}${p.n?', '+esc(p.n):''}</span>${p.bairro?`<small>${esc(p.bairro)}</small>`:''}${l?`<small class="${alerta?'aviso':''}">${l}</small>`:''}</span><span class="lado">${i.prev&&i.st==='pend'&&pagina==='rota'?`${hora(i.prev)}<small>${reais(i.val)}</small>`:reais(i.val)}</span></button></li>`;
 }
-let ouvindo=false,ouvido='';
+let ouvindo=false,ouvido='',convite=null;
 function telaPacotes(){
   const n=S.items.length,pend=pendentes().length,el=$('#pg-pacotes');el.classList.toggle('tem',pend>0);
-  const falta=!S.cfg.key?'Falta a chave do mapa. Sem ela o app não calcula rota nem tempo.':!S.cfg.home&&S.cfg.dep?'Falta o endereço de casa e do depósito para descontar o combustível da busca.':'';
+  const falta=!S.cfg.key?'Falta a chave do mapa. Sem ela o app não calcula rota nem tempo.':S.cfg.dep&&!(S.cfg.home&&S.cfg.depot)?'Falta o endereço de casa e do depósito para descontar o combustível da busca.':'';
   el.innerHTML=`
     <div class="topo"><div><h1>Pacotes</h1><p class="apoio">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p></div>
       ${n?`<div><div class="soma">${reais(soma(S.items.filter(i=>i.st!=='fail'),i=>i.val))}</div><p class="apoio" style="text-align:right">${n} ${n===1?'pacote':'pacotes'}</p></div>`:''}</div>
     ${falta?`<div class="recado">${falta}<button class="link" data-act="ajustes">Abrir ajustes</button></div>`:''}
+    ${!falta&&convite&&!S.semConvite?`<div class="recado">Instale o app para abrir direto pela tela inicial, sem a barra do Chrome.<div class="dupla"><button class="link" data-act="instalar">Instalar</button><button class="link" data-act="depois">Agora não</button></div></div>`:''}
     <div class="ditado ${ouvindo?'ouvindo':''}">
       <p class="fala ${ouvido?'':'vazia'}" id="fala">${ouvido?esc(ouvido):ouvindo?'Pode falar. Um endereço por vez.':'Pegue um pacote e fale o endereço: rua, número e bairro. Cada fala vira uma entrega.'}</p>
       <div class="acoes"><button class="bt faixa" data-act="ditar">${ouvindo?ic('parar')+'Parar':ic('mic')+'Ditar endereços'}</button><button class="bt liso" data-act="digitar" aria-label="Digitar endereço">${ic('teclado')}</button></div>
@@ -84,7 +90,7 @@ const Voz=window.SpeechRecognition||window.webkitSpeechRecognition;let voz;
 function escutar(){
   let pegou=false;voz=new Voz();voz.lang='pt-BR';voz.interimResults=true;
   voz.onresult=e=>{const r=e.results[e.results.length-1];ouvido=r[0].transcript;const f=$('#fala');if(f){f.textContent=ouvido;f.classList.remove('vazia')}
-    if(r.isFinal&&!pegou&&ouvido.trim()){pegou=true;novo(ouvido);navigator.vibrate?.(80);telaPacotes()}};
+    if(r.isFinal&&!pegou&&ouvido.trim()){pegou=true;const cep=cepDe(ouvido);if(cep){pararDitado();return novaBusca(cep)}novo(ouvido);navigator.vibrate?.(80);telaPacotes()}};
   voz.onerror=e=>{const m={'not-allowed':'Libere o microfone para este site nas permissões do Chrome.','service-not-allowed':'O ditado está bloqueado neste navegador. Use o Chrome.','audio-capture':'Não encontrei o microfone.',network:'O ditado precisa de internet.'}[e.error];if(m){ouvindo=false;aviso(m)}};
   voz.onend=()=>{if(ouvindo)setTimeout(()=>ouvindo&&escutar(),250);else{ouvido='';if(pagina==='pacotes')telaPacotes()}};
   try{voz.start()}catch{ouvindo=false}
@@ -96,15 +102,16 @@ function folhaEndereco(i){
     ${i&&i.achou&&!i.exato&&i.st==='pend'?`<p class="apoio">O mapa achou: ${esc(i.achou)}</p>`:''}
     <label class="campo"><span>Endereço</span><input id="e-addr" value="${esc(i?.addr||'')}" placeholder="Rua, número, bairro" autocomplete="off"></label>
     <label class="campo"><span>Valor que recebo</span><input id="e-val" inputmode="numeric" data-reais value="${virgula(i?i.val:S.cfg.val)}"></label>
+    ${i&&i.st==='pend'?`<button type="button" class="bt" data-f="mapa" style="margin-bottom:20px">${ic('pino')}${i.fixo?'Mudar o ponto no mapa':'Achar no mapa'}</button>`:''}
     <div class="passos"><button class="bt faixa">${i?'Salvar entrega':'Adicionar entrega'}</button>
     ${i&&i.st!=='pend'?'<button type="button" class="bt" data-f="volta">Voltar para pendente</button>':''}
     ${i&&i.st==='pend'&&S.run?.saiu?'<button type="button" class="bt" data-f="agora">Fazer esta agora</button>':''}
     ${i?'<button type="button" class="bt perigo" data-f="apaga">Apagar entrega</button>':''}</div></form>`);
   folha.querySelector('form').onsubmit=e=>{e.preventDefault();const a=$('#e-addr').value.trim(),v=numero($('#e-val').value);if(!a)return $('#e-addr').focus();
-    if(i){if(a!==i.addr){i.addr=a;delete i.at;delete i.achou;delete i.prev;if(S.run)S.run.velha=true}i.val=v}
-    else{novo(a);S.items.at(-1).val=v}
+    if(i){if(a!==i.addr){i.addr=a;delete i.at;delete i.achou;delete i.prev;delete i.fixo;if(S.run)S.run.velha=true}i.val=v}
     salvar();folha.close();desenhar()};
-  folha.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const f=b.dataset.f;folha.close();
+  folha.querySelectorAll('[data-f]').forEach(b=>b.onclick=async()=>{const f=b.dataset.f,txt=$('#e-addr').value.trim();folha.close();
+    if(f==='mapa'){const l=await lugarNoMapa('Achar esta entrega',txt||i.addr,txt===i.addr&&i.at&&!i.cidade?i.at:null,true);if(!l)return;i.addr=l.texto;delete i.prev;delete i.achou;delete i.fixo;delete i.at;if(l.at)Object.assign(i,{at:l.at,exato:true,cidade:false,fixo:true});if(S.run)S.run.velha=true}
     if(f==='apaga'){S.items.splice(S.items.indexOf(i),1);if(S.run)S.run.velha=true}
     if(f==='volta')i.st='pend';
     if(f==='agora'){S.items.splice(S.items.indexOf(i),1);const k=S.items.findIndex(x=>x.st==='pend');S.items.splice(k<0?S.items.length:k,0,i);salvar();return calcular(true)}
@@ -120,8 +127,8 @@ function folhaValor(){
 /* ---------- rota ----------
    run: {data, saiu, veh, pick, ordem:[ids], trechos:{id:{km,seg,pts}}, volta, ini, casa, aprox, semMapa, kmAntes, custoAntes, depKm, velha} */
 const gps=()=>new Promise(ok=>{if(!navigator.geolocation)return ok(null);navigator.geolocation.getCurrentPosition(p=>ok([p.coords.longitude,p.coords.latitude]),()=>ok(null),{enableHighAccuracy:true,timeout:15000,maximumAge:20000})});
-async function lugar(endereco,perto){
-  if(!endereco)return null;const k=comCidade(endereco);
+async function lugar(endereco,perto,at){
+  if(at)return at;if(!endereco)return null;const k=comCidade(endereco);
   if(!S.lugares[k]){const g=await R.achar(k,perto);if(!g||g.cidade)return null;S.lugares[k]=g.at}
   return S.lugares[k];
 }
@@ -144,7 +151,7 @@ async function calcular(manter){
       espera('Vendo onde você está');
       const aqui=await gps();
       espera('Procurando os endereços');
-      const casa=await lugar(S.cfg.home,aqui),dep=S.cfg.dep?await lugar(S.cfg.depot,aqui||casa):null;
+      const casa=await lugar(S.cfg.home,aqui,S.cfg.homeAt),dep=S.cfg.dep?await lugar(S.cfg.depot,aqui||casa,S.cfg.depotAt):null;
       run.ini=aqui||casa;run.casa=casa;
       if(!run.ini)throw new Error('Preciso saber de onde você sai. Libere a localização ou preencha o endereço de casa em Ajustes.');
       const pend=pendentes();
@@ -207,7 +214,7 @@ function telaRota(){
     const p=partes(atual.addr),modo=r.veh==='carro'?'driving':'two-wheeler';
     el.innerHTML=`${recados}<div class="andamento"><span>${feitos} de ${S.items.length} entregues</span><span class="verde">${reais(x.feito)}</span></div><div class="trilho"><i style="width:${(S.items.length-pend.length)/S.items.length*100}%"></i></div>
     <div class="placa"><div><span class="rua">${esc(p.rua)}</span><span class="n">${esc(p.n)}</span>${p.bairro||legenda(atual)?`<span class="bairro">${esc(p.bairro||legenda(atual))}</span>`:''}</div></div>
-    <div class="passos"><a class="bt faixa" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${encodeURIComponent(comCidade(atual.addr))}">${ic('navegar')}Abrir no Google Maps</a>
+    <div class="passos"><a class="bt faixa" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${encodeURIComponent(atual.fixo?atual.at[1]+','+atual.at[0]:comCidade(atual.addr))}">${ic('navegar')}Abrir no Google Maps</a>
       <button class="bt verdao" data-act="entreguei" data-id="${atual.id}">${ic('ok')}Entreguei, ${reais(atual.val)}</button>
       <button class="bt perigo" data-act="nao-deu" data-id="${atual.id}">Não consegui entregar</button></div>
     ${r.semMapa?'':`<p style="margin-bottom:18px"><strong>Faltam ${tempo(x.seg)} e ${quilometros(x.kmFalta)}.</strong> Termina às ${hora(Date.now()+x.seg*1000)}.</p>`}
@@ -267,31 +274,64 @@ function telaGanhos(){
 }
 
 /* ---------- ajustes ---------- */
-const TXT=['key','city','home','depot','use','pick'],INT=['stop','cut','pay1','pay2'],VEI=['moto','carro'];
+const TXT=['key','city','use','pick'],INT=['stop','cut','pay1','pay2'],VEI=['moto','carro'];
 function preencher(){
   for(const k of[...TXT,...INT])$('#c-'+k).value=S.cfg[k];
   for(const k of['dep','back'])$('#c-'+k).checked=S.cfg[k];
   for(const v of VEI){$(`#${v}-kml`).value=String(S.cfg[v].kml).replace('.',',');$(`#${v}-price`).value=virgula(S.cfg[v].price);$(`#${v}-fuel`).value=S.cfg[v].fuel}
-  explica();
+  for(const k of['home','depot'])$('#c-'+k).innerHTML=S.cfg[k]?`<span><strong>${esc(S.cfg[k])}</strong><small class="${S.cfg[k+'At']?'verde':'aviso'}">${S.cfg[k+'At']?'Confirmado no mapa':'Toque para confirmar no mapa'}</small></span>${ic('pino')}`:`<span>${k==='home'?'Procurar o endereço de casa':'Procurar o endereço do depósito'}</span>${ic('lupa')}`;
+  telaInstalar();explica();
 }
 const lerInt=k=>Math.max(k==='stop'?0:1,Math.min(k==='stop'?60:k==='cut'?27:31,Math.round(numero($('#c-'+k).value))));
 function explica(){const c={cut:lerInt('cut'),pay1:lerInt('pay1'),pay2:lerInt('pay2')},h=new Date(),a=periodo(iso(new Date(h.getFullYear(),h.getMonth(),1)),c),b=periodo(iso(new Date(h.getFullYear(),h.getMonth()+1,0)),c);
   $('#pay-txt').textContent=`Neste mês: entregas de ${faixa(a)} caem em ${porExtenso(a.paga)}, e de ${faixa(b)} caem em ${porExtenso(b.paga)}.`}
 for(const k of['cut','pay1','pay2'])$('#c-'+k).addEventListener('input',explica);
-$('#f-ajustes').onsubmit=e=>{e.preventDefault();const c=S.cfg;
+/* cada mudança em Ajustes é salva na hora */
+function lerAjustes(){const c=S.cfg,antes=JSON.stringify(c),rota=[c.use,c.pick,c.dep,c.back,c.key,c.city].join();
   for(const k of TXT)c[k]=$('#c-'+k).value.trim();for(const k of INT)c[k]=lerInt(k);
   for(const k of['dep','back'])c[k]=$('#c-'+k).checked;
   for(const v of VEI)c[v]={kml:numero($(`#${v}-kml`).value),price:numero($(`#${v}-price`).value),fuel:$(`#${v}-fuel`).value};
-  if(S.run){S.run.velha=true;if(!S.run.saiu)S.run.veh=c.use}
-  salvar();aviso('Ajustes salvos.');ir('pacotes')};
+  if(JSON.stringify(c)===antes)return false;
+  if(S.run&&rota!==[c.use,c.pick,c.dep,c.back,c.key,c.city].join()){S.run.velha=true;if(!S.run.saiu)S.run.veh=c.use}
+  salvar();return true}
+$('#f-ajustes').onsubmit=e=>{e.preventDefault();document.activeElement?.blur()};
+$('#f-ajustes').addEventListener('change',async e=>{
+  if(!lerAjustes())return;
+  if(e.target.id!=='c-key'||!S.cfg.key)return aviso('Salvo.');
+  R.usarChave(S.cfg.key);aviso('Conferindo a chave.');
+  try{await R.achar('Amparo, SP');aviso('Chave aceita. O mapa está pronto.')}catch(x){aviso(x.message)}});
+
+/* ---------- endereço no mapa ---------- */
+async function centroDaCidade(){const k='@'+S.cfg.city;if(!S.lugares[k]){if(!S.cfg.key)return null;R.usarChave(S.cfg.key);const g=await R.achar(S.cfg.city);if(!g)return null;S.lugares[k]=g.at;salvar()}return S.lugares[k]}
+const lugarNoMapa=(titulo,texto,at,livre)=>{R.usarChave(S.cfg.key);return escolherLugar({titulo,texto,at,livre,cidade:S.cfg.city,temChave:!!S.cfg.key,perto:S.cfg.homeAt,centro:centroDaCidade,gps})};
+async function novaBusca(t){const l=await lugarNoMapa('Nova entrega',t,null,true);if(!l)return;novo(l.texto,l.at);telaPacotes();aviso('Entrega adicionada.')}
+
+/* ---------- instalar como aplicativo ---------- */
+const instalado=()=>matchMedia('(display-mode: standalone)').matches;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();convite=e;if(pagina==='pacotes'&&!ouvindo)telaPacotes();telaInstalar()});
+addEventListener('appinstalled',()=>{convite=null;aviso('Instalado. Abra pelo ícone na tela inicial.');telaInstalar()});
+function telaInstalar(){const e=$('#instalar');e.hidden=instalado();
+  e.innerHTML=`<h2>${ic('baixar')}Instalar no celular</h2><p class="apoio" style="margin-bottom:14px">${convite?'Vira um aplicativo com ícone na tela inicial, sem a barra do Chrome. Seus dados continuam os mesmos.':'No Chrome, toque nos três pontinhos lá em cima e em Adicionar à tela inicial. Depois abra pelo ícone. Seus dados continuam os mesmos.'}</p>${convite?'<button type="button" class="bt azul" data-act="instalar">Instalar aplicativo</button>':''}`}
+
+/* ---------- teclado ---------- */
+const deTexto=e=>e?.matches?.('input:not([type=checkbox])');
+document.addEventListener('focusin',e=>{if(!deTexto(e.target))return;document.body.classList.add('digitando');if(e.target.inputMode==='numeric'||e.target.inputMode==='decimal')setTimeout(()=>e.target.select?.(),30)});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!deTexto(document.activeElement))document.body.classList.remove('digitando')},60));
+/* se o teclado foi fechado pelo celular, solta o campo para a barra de baixo voltar */
+let altura=innerHeight;addEventListener('resize',()=>{if(innerHeight-altura>120&&deTexto(document.activeElement))document.activeElement.blur();altura=innerHeight});
+$('#fecha-teclado').onclick=()=>document.activeElement?.blur();
+$('#f-ajustes').addEventListener('keydown',e=>{if(e.key==='Enter'&&deTexto(e.target)){e.preventDefault();e.target.blur()}});
 
 /* ---------- toques ---------- */
 const FAZ={
   ditar(){if(!Voz)return aviso('Este navegador não tem ditado. Abra no Chrome.');if(ouvindo)pararDitado();else{ouvindo=true;escutar()}telaPacotes()},
-  digitar(){pararDitado();folhaEndereco()},valor(){pararDitado();folhaValor()},
+  digitar(){pararDitado();novaBusca('')},valor(){pararDitado();folhaValor()},
   abrir(b){pararDitado();const i=item(b.dataset.id);if(i)folhaEndereco(i)},
   'ver-rota'(){pararDitado();if(S.run&&!S.run.velha&&!S.run.semMapa&&pendentes().every(i=>S.run.ordem.includes(i.id)))return ir('rota');calcular()},
   ampliar(b){const g=$('#mapa').classList.toggle('grande');b.setAttribute('aria-pressed',g);b.setAttribute('aria-label',g?'Diminuir o mapa':'Ampliar o mapa');enquadrar()},
+  async lugar(b){const k=b.dataset.k,l=await lugarNoMapa(k==='home'?'Endereço de casa':'Endereço do depósito',S.cfg[k],S.cfg[k+'At']);if(!l)return;S.cfg[k]=l.texto;S.cfg[k+'At']=l.at;if(S.run)S.run.velha=true;salvar();preencher();aviso(l.at?'Endereço confirmado e salvo.':'Endereço salvo, mas sem o ponto no mapa.')},
+  async instalar(){if(!convite)return;convite.prompt();await convite.userChoice;convite=null;desenhar();telaInstalar()},
+  depois(){S.semConvite=true;salvar();desenhar()},
   pacotes(){ir('pacotes')},ajustes(){ir('ajustes')},
   veiculo(b){S.run.veh=b.dataset.v;salvar();const y=scrollY;telaRota();scrollTo(0,y)},
   iniciar(){S.run.saiu=true;S.run.data=iso();horarios();salvar();ir('rota')},
@@ -324,6 +364,6 @@ $('#login form').onsubmit=async e=>{e.preventDefault();const u=$('#l-user').valu
   localStorage.setItem(SESSAO,Date.now()+30*864e5);trancar()};
 $('#l-esqueci').onclick=async()=>{if(await perguntar('Apagar tudo e recomeçar?','A senha fica só neste celular e não dá para recuperar. Para criar outra, o app apaga entregas, ganhos e ajustes daqui.','Apagar tudo',true)){[CHAVE,LOGIN,SESSAO].forEach(k=>localStorage.removeItem(k));location.reload()}};
 
-mascara(document);trancar();ir(S.run?.saiu?'rota':'pacotes');
+mascara(document);trancar();preencher();history.replaceState(null,'');ir('pacotes');if(S.run?.saiu)ir('rota');
 navigator.storage?.persist?.();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

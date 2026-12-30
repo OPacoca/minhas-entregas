@@ -1,0 +1,103 @@
+/* Tela de procurar endereço: digita rua ou CEP, escolhe na lista e confere o pino no mapa. */
+import*as R from'./rotas.js';
+import{partes}from'./contas.js';
+import{mapaDeEscolha}from'./mapa.js';
+const ic=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const liso=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^(rua|avenida|av|r|travessa|estrada|rodovia|praca|alameda)\.?\s+/,'').trim();
+export const cepDe=t=>{const m=t.trim().match(/^(?:cep\s*)?(\d{2})\.?(\d{3})[-\s.]*(\d{3})$/i);return m?m[1]+m[2]+m[3]:null};
+const guarda={};
+async function correio(caminho){
+  if(guarda[caminho])return guarda[caminho];
+  const r=await fetch('https://viacep.com.br/ws/'+caminho+'/json/');if(!r.ok)return[];
+  const d=await r.json();if(d.erro)return[];
+  return guarda[caminho]=(Array.isArray(d)?d:[d]).map(x=>({rua:x.logradouro||'',bairro:x.bairro||'',cidade:x.localidade,uf:x.uf,cep:x.cep}));
+}
+const linha2=x=>[x.bairro,x.cidade&&x.uf?`${x.cidade}, ${x.uf}`:x.cidade].filter(Boolean).join(', ');
+
+/* {titulo, texto, at, cidade:"Amparo, SP", temChave, livre, gps()} -> {texto, at} ou null */
+export function escolherLugar(o){return new Promise(fim=>{
+  const d=document.getElementById('busca'),[cid,uf]=o.cidade.split(',').map(s=>s.trim());
+  let mapa=null,vez=0,relogio,saida=null,perto=o.perto||null,digitado=o.at?'':o.texto||'';
+  const fecharMapa=()=>{mapa?.fim();mapa=null};
+  d.onclose=()=>{clearTimeout(relogio);vez++;fecharMapa();d.innerHTML='';fim(saida)};
+  const topo=t=>`<div class="cab"><button class="redondo" data-b="volta" aria-label="Voltar">${ic('voltar')}</button><h2>${t}</h2></div>`;
+
+  function procurar(){
+    fecharMapa();
+    d.innerHTML=`${topo(o.titulo)}<label class="lupa">${ic('lupa')}<input id="b-txt" type="text" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="Rua e número, ou CEP" value="${esc(digitado)}" aria-label="Rua e número, ou CEP"></label>
+      <div class="achados" id="b-lista"></div>`;
+    d.querySelector('[data-b=volta]').onclick=()=>d.close();
+    const i=d.querySelector('#b-txt');
+    i.oninput=()=>{digitado=i.value;clearTimeout(relogio);relogio=setTimeout(()=>buscar(),450)};
+    i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur();clearTimeout(relogio);buscar()}};
+    i.focus();i.setSelectionRange(i.value.length,i.value.length);
+    listar([]);if(digitado)buscar();
+  }
+  function listar(l,recado=''){
+    const cx=d.querySelector('#b-lista');if(!cx)return;
+    cx.innerHTML=`${recado?`<p class="apoio" role="status">${recado}</p>`:''}${l.map((x,k)=>`<button data-k="${k}">${ic('pino')}<span><strong>${esc(x.rua||x.cidade)}${x.n?', '+esc(x.n):''}</strong><small>${esc(linha2(x))}${x.cep?` (${esc(x.cep)})`:''}</small></span></button>`).join('')}
+      <button data-k="aqui">${ic('mira')}<span><strong>Usar o lugar onde estou agora</strong><small>Bom para casa em estrada ou sem número</small></span></button>
+      ${o.livre&&digitado.trim()?`<button data-k="livre">${ic('teclado')}<span><strong>Usar como digitei</strong><small>${esc(digitado.trim())}</small></span></button>`:''}`;
+    cx.querySelectorAll('button').forEach(b=>b.onclick=async()=>{
+      document.activeElement?.blur();
+      const k=b.dataset.k;
+      if(k==='livre'){saida={texto:digitado.trim(),at:null};return d.close()}
+      if(k==='aqui'){b.querySelector('small').textContent='Procurando sua posição';const at=await o.gps();if(!d.open)return;if(!at)return listar(l,'Não consegui a localização. Libere ela para este site nas permissões do Chrome.');return conferir({rua:digitado.trim()&&!cepDe(digitado)?digitado.trim():'',n:'',aqui:true,at})}
+      conferir(l[+k]);
+    });
+  }
+  async function buscar(){
+    const t=digitado.trim(),meu=++vez,cep=cepDe(t);
+    if(t.length<4)return listar([]);
+    if(/^[\d.\s-]+$/.test(t)&&!cep)return listar([],'Digite os 8 números do CEP.');
+    listar([],'Procurando');
+    if(cep){
+      const l=await correio(cep).catch(()=>null);if(meu!==vez)return;
+      return listar(l||[],l?l.length?'':'Esse CEP não existe. Confira os números.':'A busca de CEP não respondeu. Tente pelo nome da rua.');
+    }
+    const p=partes(t);
+    if(!perto&&o.temChave)perto=await o.centro().catch(()=>null);
+    const [m,c]=await Promise.all([
+      o.temChave?R.sugerir(t,perto).catch(e=>e):[],
+      uf&&liso(p.rua).length>=3?correio(`${encodeURIComponent(uf)}/${encodeURIComponent(cid)}/${encodeURIComponent(liso(p.rua))}`).catch(()=>[]):[]
+    ]);
+    if(meu!==vez)return;
+    const l=[],visto=new Set(),poe=x=>{const k=liso(x.rua||'')+'|'+(x.cidade||'').toLowerCase()+'|'+liso(x.bairro||'');if(!visto.has(k)){visto.add(k);l.push({...x,n:x.n||p.n})}};
+    const mapaOk=Array.isArray(m)?m:[];
+    mapaOk.filter(x=>x.exato).forEach(poe);c.slice(0,5).forEach(poe);mapaOk.filter(x=>!x.exato).forEach(poe);
+    listar(l.slice(0,8),l.length?'':m instanceof Error?m.message:'Não achei. Tente só o nome da rua, ou o CEP.');
+  }
+  async function conferir(x){
+    const meu=++vez;let at=x.at;
+    d.innerHTML=`${topo('Confira o lugar')}<div class="mira-mapa"><div id="b-mapa"></div><div class="alfinete" aria-hidden="true"><svg viewBox="0 0 44 58"><path d="M22 56C22 56 41 35 41 21A19 19 0 1 0 3 21C3 35 22 56 22 56Z" fill="#ffc400" stroke="#fff" stroke-width="3"/><circle cx="22" cy="21" r="7" fill="#1a2433"/></svg></div></div>
+      <form class="confere"><p class="apoio" id="b-dica" role="status">Procurando no mapa</p>
+      <label class="campo"><span>Endereço</span><input id="b-rua" enterkeyhint="done" autocomplete="off" value="${esc(x.pronto||[x.rua,x.bairro,x.cidade&&x.cidade!==cid?`${x.cidade}, ${x.uf}`:''].filter(Boolean).join(', '))}" placeholder="Dê um nome para este lugar"></label>
+      ${x.pronto||x.aqui?'':`<label class="campo"><span>Número</span><input id="b-n" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${esc(x.n||'')}" placeholder="Sem número"></label>`}
+      <div class="passos"><button class="bt faixa">Confirmar este lugar</button><button type="button" class="bt" data-b="outro">Buscar outro endereço</button></div></form>`;
+    d.scrollTop=0;
+    d.querySelector('[data-b=volta]').onclick=d.querySelector('[data-b=outro]').onclick=procurar;
+    const dica=t=>{const e=d.querySelector('#b-dica');if(e)e.textContent=t};
+    const cidade=x.cidade?`${x.cidade}, ${x.uf||''}`:o.cidade;
+    const localiza=async n=>o.temChave&&x.rua?R.achar([x.rua,n,x.bairro,cidade].filter(Boolean).join(', '),null).catch(()=>null):null;
+    const PORTA='Arraste o mapa até o pino ficar na porta.';
+    let certo=!!at&&(x.exato||x.aqui||x.pronto);
+    if(!certo){const g=await localiza(x.n);if(meu!==vez)return;if(g&&!g.cidade&&(!at||g.exato)){at=g.at;certo=g.exato}}
+    let longe=false;
+    if(!at){longe=true;at=perto||await o.centro().catch(()=>null)||await o.gps();if(meu!==vez)return}
+    dica(certo?'Achei. '+PORTA:longe?'O mapa não conhece essa rua. Arraste o mapa até o lugar certo.':'Achei a rua, mas não o número. '+PORTA);
+    mapa=await mapaDeEscolha(d.querySelector('#b-mapa'),at||[-46.7644,-22.7011],longe?14:17).catch(()=>null);
+    if(meu!==vez)return fecharMapa();
+    if(!mapa)dica('O mapa não abriu. Dá para confirmar mesmo assim e acertar o pino depois.');
+    const n=d.querySelector('#b-n');
+    if(n)n.onchange=async()=>{if(!n.value.trim())return;const g=await localiza(n.value.trim());if(meu===vez&&g?.exato){at=g.at;mapa?.ir(at);dica('Achei o número. '+PORTA)}};
+    d.querySelectorAll('input').forEach(e=>e.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();e.blur()}});
+    d.querySelector('form').onsubmit=e=>{e.preventDefault();
+      const rua=d.querySelector('#b-rua').value.trim(),num=n?.value.trim();
+      if(!rua){dica('Escreva o endereço ou um nome para este lugar.');return d.querySelector('#b-rua').focus()}
+      let texto=rua;if(num){const[a,...r]=rua.split(',');texto=[a.trim(),num,...r.map(s=>s.trim())].join(', ')}
+      const c=mapa?mapa.centro():at;saida={texto,at:longe&&!mapa?null:c.map(v=>+v.toFixed(6))};d.close()};
+  }
+  d.showModal();
+  if(o.at)conferir({pronto:o.texto,at:o.at});else procurar();
+})}
