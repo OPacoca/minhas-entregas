@@ -80,7 +80,7 @@ button{cursor:pointer}
 #mapa .maplibregl-map,#gl{position:absolute;inset:0;font-family:inherit}
 #croqui{position:absolute;inset:0;width:100%;height:100%}
 #pg-rota.guiando #mapa{height:32vh;min-height:210px}
-#pg-rota #mapa.grande{height:74vh}
+#pg-rota #mapa.grande,#pg-dia #mapa.grande{height:74vh}
 #pg-rota.semrota #mapa{display:none}
 .painel{position:relative;z-index:2;background:var(--chao);padding:18px 18px 28px}
 #pg-rota:not(.semrota) .painel{margin-top:-18px;border-radius:18px 18px 0 0}
@@ -140,12 +140,17 @@ button{cursor:pointer}
 .semana i{display:block;background:var(--placa);border-radius:4px 4px 0 0;min-height:3px}
 .semana i.zero{background:var(--linha)}
 .semana b{color:var(--asfalto);font-size:13px}
-details.dia{border-bottom:1px solid var(--linha)}
-details.dia summary{list-style:none;display:flex;justify-content:space-between;gap:12px;padding:14px 0;cursor:pointer}
-details.dia summary::-webkit-details-marker{display:none}
-details.dia .lado{text-align:right;font-weight:800;font-size:18px;white-space:nowrap}
-details.dia ul{margin:0 0 14px;padding:0;list-style:none;font-size:15px}
-details.dia li{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
+button.lote{width:100%;border:0;border-bottom:1px solid var(--linha);background:none;text-align:left}
+button.lote .v{display:flex;align-items:center;gap:6px}button.lote .ic{width:18px;height:18px;color:var(--apoio);margin-top:-4px}
+.compara{margin:0 0 16px;font-size:16px}.conta+.compara{margin-top:-6px}
+
+/* dia guardado */
+#pg-dia{padding:0 0 calc(var(--barra) + var(--fundo))}
+#pg-dia #mapa{height:40vh;min-height:250px}
+.ese{background:var(--papel);border-radius:12px;padding:18px 16px 14px;margin-bottom:26px}
+.ese h2{margin:0 0 12px}.ese .troca{margin:6px 0 14px}
+.ese .resposta{font-size:18px;line-height:1.35;margin:2px 0 12px;min-height:2.7em}
+.ese .apoio:last-child{font-size:14px}
 
 /* ajustes e formulários */
 .campo{display:block;margin-bottom:14px}
