@@ -3,7 +3,7 @@ import{reta}from'./rotas.js';
 import{parecido}from'./ruas.js';
 
 /* ---------- fala ---------- */
-const N={um:1,uma:1,dois:2,duas:2,'três':3,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30};
+const N={um:1,uma:1,dois:2,duas:2,'três':3,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90};
 const F='(?=[\\s,.:]|$)',NUM='(\\d+(?:[.,]\\d{1,2})?|'+Object.keys(N).join('|')+')';
 const RETIRA=new RegExp(`(?:^|[\\s,.])(?:retirada|retirar|retira|retiro|coleta|coletar|coleto|buscar|busca|busco|pegar|pega|pego)${F}`,'i');
 const ENTREGA=new RegExp(`(?:^|[\\s,.])(?:entregar|entrega|entrego|levar|leva|levo|destino|deixar|deixa|deixo)${F}`,'i');
@@ -11,15 +11,16 @@ const COMECO=new RegExp(`^(?:peguei|pego|pegar|coloquei|coloca|colocar|põe|por|
 const PREPO=new RegExp(`^(?:é|na|no|nas|nos|em|da|do|das|dos|de|lá|a|o|ao|à|para|pra|pro)${F}[\\s,.:]*`,'i');
 const tira=(t,re)=>{for(let k=0;k<8&&re.test(t);k++)t=t.replace(re,'');return t};
 const limpo=t=>{t=tira(t.trim().replace(/^[\s,.:]+/,''),PREPO).replace(/(?:^|[\s,.]+)(?:e|valor|por|deu|de novo|também)?[\s,.:]*$/i,'').trim();return t?t[0].toUpperCase()+t.slice(1):''};
-const conta=(a,c)=>{let v=N[a.toLowerCase()]??parseFloat(a.replace(',','.'));if(c)v+=parseInt(c)/100;return v||0};
+const CENT='(\\d{2}|dez|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa)';
+const conta=(a,c)=>{let v=N[a.toLowerCase()]??parseFloat(a.replace(',','.'));if(c)v+=(N[c.toLowerCase()]||parseInt(c))/100;return v||0};
 /* "retirada na Pizzaria do Zé, entrega na Rua X 20 São Dimas, 8 reais" ou "do Jardim Brasil pro Centro" -> {cat, ret, ent, val} */
 export function entender(t){
   let cat='',val=0;t=' '+t.trim()+' ';
   if(/\bi\s?-?\s?food\b/i.test(t)){cat='ifood';t=t.replace(/(?:\s(?:d[oa]|no|pel[oa]))?\s+i\s?-?\s?food\b/gi,' ')}
   else if(/\bgrupo\b/i.test(t)){cat='grupo';t=t.replace(/(?:\s(?:d[oa]|no|pel[oa]))?\s+grupo\b/gi,' ')}
-  const V=[new RegExp(`(?:\\s(?:valor|por|deu|paga|vale)(?:\\s+de)?)?\\s+R\\$\\s*(\\d+(?:[.,]\\d{1,2})?)(?:\\s+reais)?(?:\\s+e\\s+(\\d{1,2})\\s+centavos)?`,'i'),
-    new RegExp(`(?:\\s(?:valor|por|deu|paga|vale)(?:\\s+de)?)?\\s+${NUM}\\s*(?:reais|real|contos?|pila)(?:\\s+e\\s+(\\d{2})(?:\\s+centavos)?)?${F}`,'i'),
-    new RegExp(`\\s(?:valor|deu|paga)(?:\\s+de)?\\s+${NUM}(?:\\s+e\\s+(\\d{2}))?${F}`,'i')];
+  const V=[new RegExp(`(?:\\s(?:valor|por|deu|paga|vale)(?:\\s+de)?)?\\s+R\\$\\s*(\\d+(?:[.,]\\d{1,2})?)(?:\\s+reais)?(?:\\s+e\\s+${CENT}\\s+centavos)?`,'i'),
+    new RegExp(`(?:\\s(?:valor|por|deu|paga|vale)(?:\\s+de)?)?\\s+${NUM}\\s*(?:reais|real|contos?|pila)(?:\\s+e\\s+${CENT}(?:\\s+centavos)?)?${F}`,'i'),
+    new RegExp(`\\s(?:valor|deu|paga)(?:\\s+de)?\\s+${NUM}(?:\\s+e\\s+${CENT})?${F}`,'i')];
   for(const re of V){const m=t.match(re);if(m){val=conta(m[1],m[2]);t=t.replace(m[0],' ');if(/\s+e\s+meio\b/i.test(t.slice(m.index,m.index+9))){val+=.5;t=t.replace(/\s+e\s+meio\b/i,' ')}break}}
   t=t.trim();let ret='',ent='';
   const r=t.match(RETIRA);
@@ -32,14 +33,15 @@ export function entender(t){
 }
 function dePara(t){const m=t.match(/^(.+?)\s+(?:para|pra|pro|pros|pras|até)\s+(?:(?:o|a|os|as)\s+)?(.+)$/i);return m?[m[1],m[2]]:[t,'']}
 
-/* ---------- tabela de preços: {a:'Jardim Brasil', b:'Centro', v:8}; a vazio = de qualquer lugar ---------- */
+/* ---------- tabela do grupo: um valor por bairro, {b:'Jardim Brasil', v:8}. A corrida paga o maior entre retirada e entrega ---------- */
 /* "São Dimas", "Sao Dimas" e "Jardim São Dimas" são o mesmo bairro; Silvestre II também vale por Silvestre */
 const semAcento=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const nu=t=>{const x=semAcento(t).replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();let y=x;for(let k=0;k<3;k++)y=y.replace(/^(jardim|jd|vila|vl|parque|pq|bairro|conjunto|conj|habitacional|residencial|resid|condominio|distrito|loteamento|d[eao]s?)\s+(?=\S{2})/,'');return y.replace(/\s+([ivx]{1,4}|[a-d](\s[a-d])*)$/,'')||x};
 export const mesmo=(x,y)=>{if(!x||!y)return false;const a=nu(x),b=nu(y);return a===b||a.split(' ').length===b.split(' ').length&&parecido(a,b)>=.9};
-export const acharPar=(l,a,b)=>l.find(p=>mesmo(p.a,a)&&mesmo(p.b,b))||l.find(p=>mesmo(p.a,b)&&mesmo(p.b,a))||null;
-export const precoDe=(l,a,b)=>acharPar(l,a,b)||l.find(p=>!p.a&&mesmo(p.b,b))||null;
-export function guardarPreco(l,a,b,v){const p=a?acharPar(l,a,b):l.find(p=>!p.a&&mesmo(p.b,b));if(p)p.v=v;else l.push({a,b,v})}
+export const valorDo=(l,b)=>l.find(p=>mesmo(p.b,b))?.v||0;
+export function guardarPreco(l,b,v){const p=l.find(p=>mesmo(p.b,b));if(p)p.v=v;else l.push({b,v})}
+/* {v, de:'ret'|'ent'}; v = 0 enquanto faltar o valor de algum dos dois bairros */
+export function precoGrupo(l,ret,ent){const a=valorDo(l,ret),b=valorDo(l,ent);return a&&b?{v:Math.max(a,b),de:a>b?'ret':'ent',a,b}:{v:0,a,b}}
 
 /* ---------- melhor ordem ----------
    paradas: [{k, at, depois: k da retirada que precisa vir antes}]; T[i][j] em segundos, 0 = onde estou.

@@ -20,7 +20,7 @@ const PADRAO={key:'',city:'Amparo, SP',home:'',homeAt:null,depot:'',depotAt:null
   moto:{kml:35,fuel:'gasolina',price:6},carro:{kml:10,fuel:'gasolina',price:6}};
 function carregar(d){
   d=d||{};const c=d.cfg||{};
-  const s={cfg:{...PADRAO,...c,moto:{...PADRAO.moto,...c.moto},carro:{...PADRAO.carro,...c.carro}},items:d.items||[],days:d.days||[],run:d.run||null,pagos:d.pagos||{},lugares:d.lugares||{},turno:d.turno||null,turnos:d.turnos||[],precos:d.precos||[],comercios:d.comercios||[],ultCat:d.ultCat||''};
+  const s={cfg:{...PADRAO,...c,moto:{...PADRAO.moto,...c.moto},carro:{...PADRAO.carro,...c.carro}},items:d.items||[],days:d.days||[],run:d.run||null,pagos:d.pagos||{},lugares:d.lugares||{},turno:d.turno||null,turnos:d.turnos||[],precos:(d.precos||[]).filter(p=>p.b&&!p.a).map(p=>({b:p.b,v:p.v})),comercios:d.comercios||[],ultCat:d.ultCat||''};
   if(!s.cfg.valores.length&&s.cfg.val>0)s.cfg.valores=[{n:'Pacote',v:s.cfg.val}];
   /* dados da primeira versão */
   s.days=s.days.map(x=>/^\d\d\/\d\d\/\d{4}$/.test(x.date)?{...x,date:x.date.split('/').reverse().join('-')}:x);
@@ -40,7 +40,10 @@ const porKm=v=>{const x=S.cfg[v];return x&&x.kml>0?x.price/x.kml:0};
 const comCidade=a=>{const c=S.cfg.city.split(',')[0].trim().toLowerCase();return !c||a.toLowerCase().includes(c)?a:a+', '+S.cfg.city};
 
 /* ---------- avisos e folhas ---------- */
-let tAviso;function aviso(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tAviso);tAviso=setTimeout(()=>e.classList.remove('on'),4500)}
+let tAviso;function aviso(t){const e=$('#toast');e.textContent=t;
+  /* por cima de qualquer ficha aberta */
+  try{e.popover='manual';if(e.matches(':popover-open'))e.hidePopover();e.showPopover()}catch{}
+  e.classList.add('on');clearTimeout(tAviso);tAviso=setTimeout(()=>e.classList.remove('on'),4500)}
 const espera=t=>{$('#espera').classList.toggle('on',!!t);if(t)$('#espera-txt').textContent=t};
 const folha=$('#folha');
 function abrirFolha(html){folha.innerHTML=html;mascara(folha);const h=folha.querySelector('h2');h.tabIndex=-1;h.autofocus=true;folha.showModal();folha.scrollTop=0}

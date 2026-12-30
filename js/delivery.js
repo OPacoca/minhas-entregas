@@ -8,7 +8,7 @@ import*as G from'./gravador.js';
 import{mostrar}from'./mapa.js';
 import{localizar}from'./lugares.js';
 import{ruasDe,procurarRua,procurarBairro,parecido}from'./ruas.js';
-import{entender,precoDe,acharPar,guardarPreco,mesmo,ordenar,tabelaReta}from'./corridas.js';
+import{entender,valorDo,precoGrupo,guardarPreco,mesmo,ordenar,tabelaReta}from'./corridas.js';
 
 const CAT={grupo:{n:'Grupo',cor:'#5a3a9c'},ifood:{n:'iFood',cor:'#c3161c'}};
 export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirFolha,perguntar,gps,porKm,comCidade,lugarNoMapa,Voz,pagina,ir,ligarGravador,apaga,painelNav,mascara}){
@@ -35,7 +35,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   }
   /* entre "Sao Dimas" e "São Dimas", mostra o que tem acento */
   const bonito=(base,n)=>{const l=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return base?.bairros.find(b=>l(b.nome)===l(n)&&/[^\x00-\x7f]/.test(b.nome))?.nome||n};
-  const par=(a,b)=>mesmo(a,b)?`dentro de ${b}`:`${a||'qualquer lugar'} e ${b}`;
+  const valorDito=t=>entender(t).val||entender('valor '+t).val;
   /* bairro para o preço: o que foi falado, o da rua ou o mais perto do ponto */
   function bairroDe(base,p,g){
     const dito=p.bairro&&procurarBairro(base,p.bairro);if(dito)return bonito(base,dito.nome);if(!base)return p.bairro||'';
@@ -126,7 +126,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       ${S.run?.saiu?'<div class="recado">Você está numa rota de pacotes. Encerre ela para começar o Delivery.</div>':''}
       <div class="ditado"><p class="fala">Ao começar, o app conta o tempo e os km. Depois é só ir falando as corridas.</p>
       <button class="bt faixa" data-act="dl-comecar">${ic('navegar')}Começar a rodar</button></div>
-      <button class="lote" data-act="dl-tabela"><span><strong>Tabela de preços do grupo</strong><br><span class="apoio">${S.precos.length?`${S.precos.length} ${S.precos.length===1?'preço guardado':'preços guardados'}`:'O app aprende os valores por bairro'}</span></span><span class="v">${ic('seta')}</span></button>
+      <button class="lote" data-act="dl-tabela"><span><strong>Tabela de preços do grupo</strong><br><span class="apoio">${S.precos.length?`${S.precos.length} ${S.precos.length===1?'bairro':'bairros'} com valor`:'Na primeira vez de cada bairro, eu pergunto o valor'}</span></span><span class="v">${ic('seta')}</span></button>
       ${m.length?`<div class="sec"><h2>Este mês</h2></div><dl class="conta">${['grupo','ifood'].filter(x=>por(x).length).map(x=>`<div><dt>${selo(x)} ${por(x).length} ${por(x).length===1?'corrida':'corridas'}</dt><dd>${reais(soma(por(x),y=>y.val))}</dd></div>`).join('')}<div><dt>Combustível, ${quilometros(soma(m,t=>t.km))}</dt><dd>− ${reais(gas)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${ganho<gas?'vermelho':'verde'}">${reais(ganho-gas)}</dd></div></dl><p class="compara">${tempo(h*3600)} rodando${h>.2?`, <strong>${reais((ganho-gas)/h)} limpos por hora</strong>`:''}.</p>`:''}
       ${S.turnos.length?`<div class="sec"><h2>Turnos</h2></div>${S.turnos.slice(0,40).map((t,i)=>`<button class="lote" data-act="dl-turno" data-i="${i}"><span><strong>${porExtenso(t.data)}</strong><br><span class="apoio">${tempo((t.fim-t.inicio)/1000)}, ${quilometros(t.km)}, ${t.corridas.length} ${t.corridas.length===1?'corrida':'corridas'}</span></span><span class="v">${reais(soma(t.corridas,x=>x.val))}${ic('seta')}</span></button>`).join('')}`:''}`;
   }
@@ -155,14 +155,14 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   /* ---------- formulário da corrida ---------- */
   function formulario(c,x={}){
     const S=dados(),novo=!c;let cat=c?.cat||x.cat||S.ultCat||'grupo',mexeuVal=!!(c?.val||x.val);
-    const P={ret:c?.ret||null,ent:c?.ent||null},vez={ret:0,ent:0},busca={};
+    let semValor=!!c;const P={ret:c?.ret||null,ent:c?.ent||null},vez={ret:0,ent:0},busca={};
     const usadas=S.comercios.slice(0,8);
     const campo=(k,t,v)=>`<div class="campo"><span>${t}</span><div class="com-mic"><input id="d-${k}" value="${esc(v)}" placeholder="${k==='ret'?'Comércio, rua ou bairro':'Rua e número, ou bairro'}" autocomplete="off" enterkeyhint="done" aria-label="${t}">${Voz?`<button type="button" class="bt" data-mic="${k}" aria-label="Falar: ${t}">${ic('mic')}</button>`:''}</div>${k==='ret'&&usadas.length?`<div class="chips lojas">${usadas.map((l,i)=>`<button type="button" data-loja="${i}">${esc(l.nome)}</button>`).join('')}</div>`:''}<div id="d-${k}-st" class="achado" role="status"></div></div>`;
     abrirFolha(`<h2>${novo?'Nova corrida':'Corrida #'+c.n}</h2><form>
       <div class="troca" role="group" aria-label="De onde veio">${Object.entries(CAT).map(([k,v])=>`<button type="button" data-cat="${k}" aria-pressed="${k===cat}">${v.n}</button>`).join('')}</div>
       ${campo('ret','Retirar em',c?.ret.txt??x.ret??'')}${campo('ent','Entregar em',c?.ent.txt??x.ent??'')}
-      <label class="campo"><span>Valor</span><input id="d-val" inputmode="numeric" enterkeyhint="done" data-reais value="${c?.val||x.val?virgula(c?.val||x.val):''}"><small id="d-dica"></small></label>
-      <label class="liga" id="d-guarda" hidden><span id="d-guarda-t"></span><input type="checkbox"></label>
+      <div id="d-perguntas"></div>
+      <div class="campo"><span>Valor da corrida</span><div class="com-mic"><input id="d-val" inputmode="numeric" enterkeyhint="done" data-reais aria-label="Valor da corrida" value="${c?.val||x.val?virgula(c?.val||x.val):''}">${Voz?`<button type="button" class="bt" id="d-val-mic" aria-label="Falar o valor">${ic('mic')}</button>`:''}</div><small id="d-dica" role="status"></small></div>
       <div class="passos"><button class="bt faixa">${novo?'Pôr na rota':'Salvar corrida'}</button>
       ${c&&c.st!=='feita'?`<button type="button" class="bt" data-f="${c.st==='ir'?'peguei':'entreguei'}">${c.st==='ir'?'Já peguei esta':'Já entreguei esta'}</button><button type="button" class="bt" data-f="primeiro">Fazer esta primeiro</button>`:''}
       ${c?.st==='feita'?'<button type="button" class="bt" data-f="volta">Não entreguei ainda</button>':''}
@@ -171,16 +171,27 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     const status=k=>{const e=$(`#d-${k}-st`),p=P[k];if(!e)return;
       e.innerHTML=busca[k]?'<span class="apoio">Procurando</span>':!p?'':!p.at?`<button type="button" class="link" data-mapa="${k}">Não achei. Mostrar onde fica</button>`:`<span class="${p.aprox||p.duvida?'aviso':'verde'}">${p.loja||p.end?esc(p.end||p.txt):p.prec==='bairro'?'Só o bairro, ponto aproximado':p.prec==='lugar'?`Achei no mapa${p.bairro?', '+esc(p.bairro):''}. Confira`:esc(p.duvida?`No mapa é ${p.duvida}`:p.prec==='numero'?`Casa localizada${p.bairro?', '+p.bairro:''}`:p.prec==='voce'?'Ponto marcado por você':`Achei a rua${p.bairro?', '+p.bairro:''}`)}</span><button type="button" class="link" data-mapa="${k}">Ver no mapa</button>`;
       const b=e.querySelector('[data-mapa]');if(b)b.onclick=()=>noMapa(k)};
-    /* preço pela tabela do grupo, e guardar o que é novo */
+    /* só no grupo: cada bairro tem um valor, perguntado na primeira vez; a corrida paga o maior dos dois. iFood já traz o próprio valor */
+    const resp={};let perguntas='';
+    const faltam=()=>{if(cat!=='grupo')return[];const l=[];for(const k of['ret','ent']){const p=P[k];if(!p?.at)continue;if(!p.bairro)l.push({k,tipo:'nome'});else if(!valorDo(S.precos,p.bairro)&&!l.some(q=>q.b&&mesmo(q.b,p.bairro)))l.push({k,tipo:'valor',b:p.bairro})}return l};
+    const tabelaJa=()=>[...S.precos,...faltam().filter(q=>q.b&&resp[q.b]>0).map(q=>({b:q.b,v:resp[q.b]}))];
     function preco(){
-      const a=P.ret?.bairro,b=P.ent?.bairro,l=S.precos,g=$('#d-guarda');if(!g)return;
-      const p=cat==='grupo'&&b?precoDe(l,a,b):null;
-      if(p&&!mexeuVal)val.value=virgula(p.v);
+      if(!$('#d-perguntas'))return;const l=faltam(),a=P.ret?.bairro,b=P.ent?.bairro;
+      /* disse o total e só um bairro é novo: se o total passa do conhecido, é o valor do novo */
+      const vs=l.filter(q=>q.b);if(vs.length===1&&x.val&&resp[vs[0].b]===undefined&&a&&b&&!mesmo(a,b)){const t=x.val,o=valorDo(S.precos,mesmo(vs[0].b,a)?b:a);if(o&&t>o)resp[vs[0].b]=t}
+      if(vs.length===1&&x.val&&resp[vs[0].b]===undefined&&a&&b&&mesmo(a,b))resp[vs[0].b]=x.val;
+      const q=JSON.stringify(l);
+      if(q!==perguntas){perguntas=q;$('#d-perguntas').innerHTML=l.map((q,i)=>q.b?`<div class="campo pergunta"><span>Primeira vez: ${esc(q.b)}. Quanto é esse bairro?</span><div class="com-mic"><input data-i="${i}" data-reais inputmode="numeric" enterkeyhint="done" aria-label="Valor do bairro ${esc(q.b)}" value="${resp[q.b]?virgula(resp[q.b]):''}">${Voz?`<button type="button" class="bt" data-fala="${i}" aria-label="Falar o valor do bairro">${ic('mic')}</button>`:''}</div></div>`
+        :`<div class="campo pergunta"><span>Qual é o bairro ${q.k==='ret'?'da retirada':'da entrega'}?</span><input data-i="${i}" enterkeyhint="done" autocomplete="off" aria-label="Bairro"></div>`).join('');
+        mascara($('#d-perguntas'));
+        $('#d-perguntas').querySelectorAll('input').forEach(e=>{const q=l[e.dataset.i],m=e.oninput;e.onkeydown=z=>{if(z.key==='Enter'){z.preventDefault();e.blur()}};
+          if(q.b)e.oninput=()=>{m();resp[q.b]=numero(e.value);preco()};
+          else e.onchange=async()=>{const t=e.value.trim();if(!t)return;const base=await ruasDe(cfg().city).catch(()=>null);const n=bonito(base,procurarBairro(base,t)?.nome||t[0].toUpperCase()+t.slice(1));P[q.k].bairro=n;const lj=S.comercios.find(z=>z.nome===P[q.k].txt);if(lj)lj.bairro=n;status(q.k);preco()}});
+        $('#d-perguntas').querySelectorAll('[data-fala]').forEach(b=>b.onclick=()=>{const q=l[b.dataset.fala];ouvir(`Quanto é ${esc(q.b)}?`,'Exemplo: 8 reais, ou 8 e 50.',t=>{const v=valorDito(t);if(!v)return aviso(`Não entendi o valor em “${t}”.`);resp[q.b]=v;perguntas='';preco()})})}
+      const g=cat==='grupo'&&a&&b?precoGrupo(tabelaJa(),a,b):{v:0};
+      if(g.v&&!mexeuVal)val.value=virgula(g.v);if(!g.v&&!mexeuVal)val.value='';
       const v=numero(val.value);
-      $('#d-dica').textContent=p&&v===p.v?`Preço da tabela: ${par(p.a,p.b)}.`:'';
-      const muda=cat==='grupo'&&a&&b&&v>0&&(!p||p.v!==v);
-      if(muda){$('#d-guarda-t').innerHTML=acharPar(l,a,b)?`Mudar o preço de ${esc(par(a,b))}<small>Hoje está ${reais(acharPar(l,a,b).v)}.</small>`:`Guardar este preço<small>${esc(par(a,b))}</small>`;if(g.hidden)g.querySelector('input').checked=!p}
-      g.hidden=!muda}
+      $('#d-dica').textContent=!g.v?'':v!==g.v?`Pela tabela seria ${reais(g.v)}.`:mesmo(a,b)?`Tabela: ${b}.`:g.de==='ret'?`Vale o bairro da retirada, ${a}, que é maior que ${b} (${reais(g.b)}).`:`Tabela: ${b}.`}
     async function resolver(k){
       const e=$(`#d-${k}`),t=e.value.trim(),meu=++vez[k];if(P[k]&&P[k].txt===t)return;
       if(!t){P[k]=null;busca[k]=null;status(k);return preco()}
@@ -196,6 +207,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     folha.querySelectorAll('[data-loja]').forEach(b=>b.onclick=()=>{$('#d-ret').value=usadas[b.dataset.loja].nome;resolver('ret')});
     folha.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;folha.querySelectorAll('[data-cat]').forEach(q=>q.setAttribute('aria-pressed',q===b));preco()});
     folha.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>{const k=b.dataset.mic;ouvir(k==='ret'?'Onde retira?':'Onde entrega?','Comércio, rua e número, ou só o bairro.',t=>{const z=entender(t);$(`#d-${k}`).value=z[k]||z.ret||z.ent||t;if(z.val&&!mexeuVal){val.value=virgula(z.val);mexeuVal=true}resolver(k)})});
+    const vm=$('#d-val-mic');if(vm)vm.onclick=()=>ouvir('Quanto paga?','Exemplo: 8 reais, ou 8 e 50.',t=>{const v=valorDito(t);if(!v)return aviso(`Não entendi o valor em “${t}”.`);val.value=virgula(v);mexeuVal=true;preco()});
     preco();
     const fechar=()=>{folha.close();if(!T())return;planejar()};
     folha.querySelector('form').onsubmit=async e=>{e.preventDefault();
@@ -203,8 +215,9 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       const bt=folha.querySelector('.passos .faixa');bt.disabled=true;
       resolver('ret');resolver('ent');await Promise.all([busca.ret,busca.ent]);await 0;bt.disabled=false;if(!folha.open||!T())return;
       for(const k of['ret','ent'])if(!P[k])return;
-      const v=numero(val.value),g=$('#d-guarda');preco();
-      if(!g.hidden&&g.querySelector('input').checked)guardarPreco(S.precos,P.ret.bairro,P.ent.bairro,v);
+      preco();const v=numero(val.value),fp=faltam(),fv=fp.filter(q=>!q.b||!(resp[q.b]>0));
+      if((fv.length||!v)&&!semValor){semValor=true;aviso(fv.length?'Responda o que está em amarelo. É só na primeira vez de cada bairro.':'Falta o valor. Se não souber agora, toque de novo em Pôr na rota.');return(fv.length?$('#d-perguntas').querySelector(`[data-i="${fp.indexOf(fv[0])}"]`):val).focus()}
+      for(const q of fp)if(q.b&&resp[q.b]>0)guardarPreco(S.precos,q.b,resp[q.b]);
       S.ultCat=cat;
       const li=S.comercios.findIndex(l=>l.nome===P.ret.txt);if(li>0)S.comercios.unshift(...S.comercios.splice(li,1));
       if(c){const igual=c.ret===P.ret&&c.ent===P.ent;Object.assign(c,{cat,ret:P.ret,ent:P.ent,val:v});if(igual){salvar();folha.close();return tela()}}
@@ -222,21 +235,22 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   /* ---------- tabela de preços ---------- */
   function tabela(){
     const S=dados();
-    abrirFolha(`<h2>Tabela de preços do grupo</h2><p>O preço vale para ir e para voltar. Deixe “De” vazio quando o valor é o mesmo saindo de qualquer lugar.</p>
+    abrirFolha(`<h2>Tabela de preços do grupo</h2><p>Um valor para cada bairro. A corrida paga o maior entre o bairro da retirada e o da entrega. Não vale para o iFood.</p>
       ${Voz?`<button type="button" class="bt faixa" id="t-fala" style="margin-bottom:16px">${ic('mic')}Falar um preço</button>`:''}
       <div id="t-lista"></div><button type="button" class="link" id="t-mais">Adicionar digitando</button>
       <div class="passos"><button type="button" class="bt azul" id="t-ok">Pronto</button></div>`);
-    const L=$('#t-lista'),linha=p=>`<div class="preco"><input data-a value="${esc(p.a)}" placeholder="De (qualquer lugar)" aria-label="De" autocomplete="off" enterkeyhint="done"><input data-b value="${esc(p.b)}" placeholder="Para" aria-label="Para" autocomplete="off" enterkeyhint="done"><input data-reais inputmode="numeric" enterkeyhint="done" value="${p.v?virgula(p.v):''}" aria-label="Valor"><button type="button" class="redondo" aria-label="Tirar este preço">${ic('x')}</button></div>`;
-    const le=()=>{S.precos=[...L.children].map(l=>({a:l.querySelector('[data-a]').value.trim(),b:l.querySelector('[data-b]').value.trim(),v:numero(l.querySelector('[data-reais]').value)})).filter(p=>p.b&&p.v>0);salvar()};
+    const L=$('#t-lista'),linha=p=>`<div class="preco"><input data-b value="${esc(p.b)}" placeholder="Bairro" aria-label="Bairro" autocomplete="off" enterkeyhint="done"><input data-reais inputmode="numeric" enterkeyhint="done" value="${p.v?virgula(p.v):''}" aria-label="Valor"><button type="button" class="redondo" aria-label="Tirar este bairro">${ic('x')}</button></div>`,lista=()=>[...S.precos].sort((a,b)=>a.b.localeCompare(b.b)).map(linha).join('');
+    const le=()=>{S.precos=[...L.children].map(l=>({b:l.querySelector('[data-b]').value.trim(),v:numero(l.querySelector('[data-reais]').value)})).filter(p=>p.b&&p.v>0);salvar()};
     const arma=()=>{mascara(L);L.querySelectorAll('.redondo').forEach(b=>b.onclick=()=>{b.parentNode.remove();le()});L.querySelectorAll('input').forEach(i=>{i.onchange=le;i.onkeydown=e=>{if(e.key==='Enter')i.blur()}})};
-    L.innerHTML=S.precos.map(linha).join('');arma();
-    $('#t-mais').onclick=()=>{L.insertAdjacentHTML('beforeend',linha({a:'',b:'',v:0}));arma();L.lastElementChild.querySelector('input').focus()};
+    L.innerHTML=lista();arma();
+    $('#t-mais').onclick=()=>{L.insertAdjacentHTML('beforeend',linha({b:'',v:0}));arma();L.lastElementChild.querySelector('input').focus()};
     $('#t-ok').onclick=()=>folha.close();folha.addEventListener('close',()=>{le();if(pagina()==='delivery')tela()},{once:true});
-    const f=$('#t-fala');if(f)f.onclick=()=>ouvir('Fale o preço','Exemplo: do Jardim Brasil para o Centro, 8 reais.',async t=>{
+    const f=$('#t-fala');if(f)f.onclick=()=>ouvir('Fale o preço','Exemplo: Jardim Brasil, 8 reais.',async t=>{
       const x=entender(t);if(!x.val)return aviso(`Não entendi o valor em “${t}”. Fale de novo com “reais” no fim.`);
-      let a=x.ret,b=x.ent;if(!b){b=a;a=''}if(!b)return aviso('Faltou o bairro. Fale de novo.');
-      const base=await ruasDe(cfg().city).catch(()=>null),n=z=>z?bonito(base,procurarBairro(base,z)?.nome||z):'';a=n(a);b=n(b);le();guardarPreco(S.precos,a,b,x.val);salvar();
-      if(folha.open){L.innerHTML=S.precos.map(linha).join('');arma()}aviso(`Guardado: ${a?a+' e ':''}${b}, ${reais(x.val)}.`)});
+      if(x.ret&&x.ent)return aviso('Fale um bairro só e o valor dele.');
+      let b=x.ret||x.ent;if(!b)return aviso('Faltou o bairro. Fale de novo.');
+      const base=await ruasDe(cfg().city).catch(()=>null);b=bonito(base,procurarBairro(base,b)?.nome||b);le();guardarPreco(S.precos,b,x.val);salvar();
+      if(folha.open){L.innerHTML=lista();arma()}aviso(`Guardado: ${b}, ${reais(x.val)}.`)});
   }
 
   const acoes={

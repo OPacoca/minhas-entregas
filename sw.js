@@ -1,5 +1,5 @@
 /* Sempre tenta a versão nova; sem internet, abre a última guardada. */
-const CACHE='entregas-v18';
+const CACHE='entregas-v19';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&!k.startsWith('ruas')).map(k=>caches.delete(k)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{
