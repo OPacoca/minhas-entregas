@@ -156,6 +156,7 @@ public class Botao extends Service {
         float k = Math.min(1f, 720f / b.getWidth()); int nw = Math.round(b.getWidth() * k), nh = Math.round(b.getHeight() * k);
         JSONArray l = new JSONArray();
         for (Text.TextBlock bl : t.getTextBlocks()) for (Text.Line li : bl.getLines()) { Rect r = li.getBoundingBox(); if (r == null) continue; l.put(new JSONObject().put("t", li.getText()).put("x", r.left * k).put("y", r.top * k).put("x2", r.right * k).put("y2", r.bottom * k)); }
+        Log.i(CANAL, "linhas lidas: " + l.length());
         ByteArrayOutputStream o = new ByteArrayOutputStream(); Bitmap.createScaledBitmap(b, nw, nh, true).compress(Bitmap.CompressFormat.JPEG, 88, o);
         JSONObject j = new JSONObject().put("w", nw).put("h", nh).put("linhas", l).put("foto", "data:image/jpeg;base64," + Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP));
         w.evaluateJavascript("window.tela?window.tela(" + j + "):Botao.aviso('Sem internet para abrir o botão.','nao')", null);

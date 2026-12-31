@@ -10,11 +10,11 @@ adb logcat -c
 adb shell am start -W -n $P/.Tela; sleep 12; foto abriu
 adb shell am start -n $P/.Tela --ez ligar true; sleep 8
 adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -o 'text="[^"]\{1,60\}"' | head -20; foto ligou
-adb shell am start -a android.settings.SETTINGS; sleep 6; foto porcima
+adb shell input keyevent HOME; sleep 2
 # o botão nasce em x=8dp y=260dp, com 60dp
 D=$(adb shell wm density | tail -1 | grep -o '[0-9]*$'); X=$((38*D/160)); Y=$((290*D/160)); echo "toque $X $Y"
 adb shell input tap $X $Y; sleep 1; foto tocou; sleep 3; foto depois
 adb shell input tap $X $Y; sleep 3; foto denovo
 echo "SERVICO: $(adb shell dumpsys activity services $P | grep -c 'isForeground=true')"
-echo "ERROS:"; adb logcat -d | grep -E "FATAL|AndroidRuntime|$P.*(Exception|Error)|W botao|E botao" | head -40
+echo "ERROS:"; adb logcat -d | grep -E "FATAL|AndroidRuntime|$P.*(Exception|Error)|[WEI] botao" | head -40
 exit 0
