@@ -24,7 +24,7 @@ const PADRAO={radar:true,som:true,key:'',city:'Amparo, SP',home:'',homeAt:null,d
   moto:{kml:35,fuel:'gasolina',price:6},carro:{kml:10,fuel:'gasolina',price:6}};
 function carregar(d){
   d=d||{};const c=d.cfg||{};
-  const s={cfg:{...PADRAO,...c,moto:{...PADRAO.moto,...c.moto},carro:{...PADRAO.carro,...c.carro}},items:d.items||[],days:d.days||[],run:d.run||null,pagos:d.pagos||{},lugares:d.lugares||{},turno:d.turno||null,turnos:d.turnos||[],precos:(d.precos||[]).filter(p=>p.b&&!p.a).map(p=>({b:p.b,v:p.v})),comercios:d.comercios||[],radares:d.radares||[],radaresFora:d.radaresFora||[],ultCat:d.ultCat||''};
+  const s={cfg:{...PADRAO,...c,moto:{...PADRAO.moto,...c.moto},carro:{...PADRAO.carro,...c.carro}},items:d.items||[],days:d.days||[],run:d.run||null,pagos:d.pagos||{},lugares:d.lugares||{},turno:d.turno||null,turnos:d.turnos||[],precos:(d.precos||[]).filter(p=>p.b&&!p.a).map(p=>({b:p.b,v:p.v})),comercios:d.comercios||[],radares:d.radares||[],radaresFora:d.radaresFora||[],ultCat:d.ultCat||'',chegou:d.chegou||[],vistos:d.vistos||[]};
   if(!s.cfg.valores.length&&s.cfg.val>0)s.cfg.valores=[{n:'Pacote',v:s.cfg.val}];
   /* dados da primeira versão */
   s.days=s.days.map(x=>/^\d\d\/\d\d\/\d{4}$/.test(x.date)?{...x,date:x.date.split('/').reverse().join('-')}:x);
@@ -1033,6 +1033,7 @@ Nv.ligar({S:()=>S,vazio:()=>carregar(),pc:ehPC,
     const mexendo=document.activeElement?.matches?.('input,textarea,select');
     if(veio.includes('agora')&&gravando())ligarGravador();
     if(pagina==='ajustes'){if(!mexendo)preencher()}else{preencher();if(!mexendo&&!ouvindo){if((pagina==='rota'||pagina==='delivery')&&parou)ir('pacotes');else{const y=scrollY;desenhar();scrollTo(0,y)}}}},
+  caixa:x=>D.receber(x),
   fim(){if(pagina==='ajustes')telaConta();pc?.quando()},
   caiu(){if(ehPC)mostraLogin();else{localStorage.setItem(SESSAO,Math.max(+localStorage.getItem(SESSAO)||0,Date.now()+3*864e5));aviso('Entre na conta de novo para continuar guardando na internet.');telaConta();if(pagina==='pacotes')desenhar()}}});
 /* texto que veio de fora: Compartilhar do WhatsApp ou outro app abrindo ?corrida= */

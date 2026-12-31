@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Botão de corridas</title><link rel="icon" href="icons/192.png"><link rel="stylesheet" href="css/app.css">
+<style>body{background:#e8ecf3}main{max-width:520px;margin:0 auto;padding:22px 16px 40px}main h1{margin:10px 0 6px}main .bt{margin-top:12px}main .campo{margin-top:16px}#ultimas li{background:#fff;border-radius:10px;padding:12px 14px;margin-bottom:8px;overflow-wrap:anywhere}#ultimas{list-style:none;padding:0;margin:10px 0}#erro{color:#b3261e;font-weight:700;margin-top:12px}.logo{width:64px;border-radius:14px}</style></head>
+<body><main>
+  <img class="logo" src="icons/192.png" alt=""><h1>Botão de corridas</h1>
+  <form id="entrar" hidden><p>Entre com o mesmo usuário e senha do Minhas Entregas.</p>
+    <label class="campo"><span>Usuário</span><input id="u" autocomplete="username" autocapitalize="none"></label>
+    <label class="campo"><span>Senha</span><input id="s" type="password" autocomplete="current-password"></label>
+    <p id="erro" role="alert"></p><button class="bt faixa">Entrar</button></form>
+  <section id="dentro" hidden><p id="oi"></p>
+    <button class="bt faixa" id="liga">Ligar o botão</button><button class="bt" id="desliga">Desligar o botão</button>
+    <h2 style="margin-top:26px">Como usar</h2><p><strong>Grupo:</strong> mande o “Eu”, espere o joinha e toque no botão com a conversa aberta. Ele pega todas as suas que estão na tela.</p><p style="margin-top:8px"><strong>iFood:</strong> toque quando a corrida estiver chamando, com a retirada e a entrega na tela.</p>
+    <h2 style="margin-top:26px">Últimas lidas</h2><ul id="ultimas"></ul><button class="link" id="mandar" hidden>Mandar a última leitura para arrumar</button><br><button class="link vermelho" id="sair">Sair desta conta</button></section>
+</main><script type="module" src="js/botao.js"></script></body></html>

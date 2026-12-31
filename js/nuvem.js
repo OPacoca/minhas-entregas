@@ -89,6 +89,7 @@ function recebe(docs){
   for(const d of docs){
     const c=d.c,de=d.j===null?null:JSON.parse(d.j),aqui=partir(S)[c];
     if(N.v[c]===d.v)continue;N.v[c]=d.v;
+    if(c.startsWith('caixa:')){if(de&&!op.pc){op.caixa?.(de);N.tira=[...(N.tira||[]),c]}else delete N.v[c];continue}
     if(op.pc){if(de||c.includes(':'))aplica(S,c,de);veio.push(c);continue}
     if(c==='agora'&&de){
       if(ativo(de)&&de.apar!==N.apar&&!(ativo(aqui)&&N.h.agora===undefined)){ /* outro celular está com a rota */
@@ -111,7 +112,7 @@ async function puxa(){
     recebe(r.docs);N.ate=r.ate;grava();if(!r.mais)return}}
 async function manda(tudo){
   for(let volta=0;volta<60;volta++){
-    let l=sujos(op.S()).map(d=>({...d,base:N.v[d.c]||0}));
+    let l=[...sujos(op.S()),...(N.tira||[]).map(c=>({c,j:null}))].map(d=>({...d,base:N.v[d.c]||0}));
     const ag=l.find(d=>d.c==='agora');
     /* só o GPS andou: sobe de tempos em tempos, para não gastar internet */
     if(ag&&!tudo&&semGps(ag.j)===N.hl&&Date.now()-ultAgora<180000)l=l.filter(d=>d!==ag);
@@ -119,7 +120,7 @@ async function manda(tudo){
     const vai=[];let n=0;for(const d of l){const t=(d.j||'').length;if(t>9e5)continue;if(vai.length&&(vai.length>=20||n+t>4e5))break;vai.push(d);n+=t}
     if(!vai.length)return;
     const r=await pede('POST','/dados',{docs:vai});
-    for(const d of vai)if(r.ok.includes(d.c)){N.v[d.c]=r.v;if(d.j===null)delete N.h[d.c];else N.h[d.c]=marca(d.j);if(d.c==='agora'){ultAgora=Date.now();N.hl=semGps(d.j)}}
+    for(const d of vai)if(r.ok.includes(d.c)&&d.c.startsWith('caixa:')){N.tira=N.tira.filter(c=>c!==d.c);delete N.v[d.c]}else if(r.ok.includes(d.c)){N.v[d.c]=r.v;if(d.j===null)delete N.h[d.c];else N.h[d.c]=marca(d.j);if(d.c==='agora'){ultAgora=Date.now();N.hl=semGps(d.j)}}
     /* ninguém mais mexeu no meio: não precisa baixar de volta o que acabou de subir */
     if(!r.conflito.length&&+N.ate.split(':')[0]+1===r.v)N.ate=r.v+':~';
     if(r.conflito.length){while(!op.livre())await new Promise(o=>setTimeout(o,1500));recebe(r.conflito)}
@@ -131,5 +132,7 @@ export function sincroniza({so,tudo}={}){
     catch(e){erro=e.cod||'servidor';if(!e.cod)console.warn(e);if(erro==='entrar'||erro==='parada'){N.t='';grava();op.caiu(erro)}else if(erro==='sem-internet'&&!op.pc&&!timer)timer=setTimeout(()=>{timer=0;sincroniza()},60000);return false}
     finally{rodando=null;op.fim?.()}})();
   return rodando}
+/* corrida lida pelo botão flutuante: fica na caixa da conta até o app do celular pegar */
+export async function caixa(j){await pede('POST','/dados',{docs:[{c:'caixa:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),base:0,j:JSON.stringify(j)}]})}
 /* continuar neste celular a rota que está aberta no outro */
 export function assumir(){if(!N.fora)return;const S=op.S(),{apar,...x}=N.fora;N.fora=null;aplica(S,'agora',x);N.h.agora='';op.mudou(['agora'],false);sincroniza({so:'manda',tudo:true})}

@@ -130,7 +130,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     const conta='<div id="dl-placar" class="placar-dl"></div>';
     const pi=pino(),barra=pi?`<div class="pinando"><div><strong>iFood em andamento</strong><span id="dl-pino"></span></div><button class="bt" data-act="dl-pin-fim">Terminar</button></div>`:'';
     const veloc=tem?'':'<button class="veloc solto" data-act="marcar-radar" aria-label="Velocidade. Toque para marcar um radar"><b>–</b><small>km/h</small></button>';
-    el.innerHTML=`${veloc}${k?barra:''}${k?`<div class="faixa-empresa" style="--c:${CAT[c.cat].cor}"><b class="etq">#${c.n}</b><strong>${ehRet(k)?'Retirar':'Entregar'}</strong><span>${CAT[c.cat].n}</span></div>
+    el.innerHTML=`${veloc}${chegaram()}${k?barra:''}${k?`<div class="faixa-empresa" style="--c:${CAT[c.cat].cor}"><b class="etq">#${c.n}</b><strong>${ehRet(k)?'Retirar':'Entregar'}</strong><span>${CAT[c.cat].n}</span></div>
       <div class="placa"><div><span class="rua">${esc(q.rua)}</span><span class="n">${esc(q.n)}</span>${p.end||p.bairro?`<span class="bairro">${esc(p.end||(q.rua===p.bairro?'Bairro, sem o número':p.bairro))}</span>`:''}${p.comp?`<span class="comp">${esc(p.comp)}</span>`:''}</div></div>
       <p style="margin-bottom:16px">${ehRet(k)?`Depois leva para <strong>${esc(nome(c.ent))}</strong>. `:`Retirado em ${esc(c.ret.txt)}. `}<strong>${c.val?reais(c.val):'Sem valor'}</strong></p>
       ${conta}<h2>Ordem das paradas</h2><ol class="paradas">${lista}</ol>`
@@ -148,9 +148,15 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       const l=t.ordem.filter(x=>t.trechos[x]).map((x,i)=>({fase:i?'depois':'agora',pts:t.trechos[x].pts}));if(t.gps.pts.length>1)l.unshift({fase:'feito',pts:t.gps.pts});
       mostrar({trechos:l,pontos:[{at:t.gps.ult?.at||t.trechos[k].pts[0],tipo:'eu'},...t.ordem.filter(x=>ponto(x).at).map((x,i)=>({at:ponto(x).at,n:corrida(x).n,tipo:i?ehRet(x)?'ret':'':'prox'}))],foco:p.at,chave:'dl'+k});painelNav()}
   }
+  /* corridas que o botão flutuante mandou. Esperam o OK da pessoa; a mesma mensagem não entra duas vezes */
+  const semAc=t=>String(t||'').normalize('NFD').replace(/[^a-z0-9]/gi,'').toLowerCase();
+  function receber(x){const S=dados(),k=[x.cat,x.dia,x.hora,semAc(x.txt||x.ret+x.ent)].join('|');if(S.vistos.includes(k))return;
+    S.vistos=[k,...S.vistos].slice(0,80);S.chegou.push({id:Date.now().toString(36)+S.chegou.length,cat:x.cat,ret:x.ret||'',ent:x.ent||'',val:x.val||0,hora:x.hora||''});salvar();
+    if(pagina()==='delivery'&&!folha.open){const y=scrollY;tela();scrollTo(0,y)}else aviso(`Chegou corrida ${x.cat==='ifood'?'do iFood':'do grupo'}. Está em Delivery.`)}
+  const chegaram=()=>{const l=dados().chegou;return l.length?`<section class="chegou"><h2>${l.length===1?'Chegou 1 corrida':`Chegaram ${l.length} corridas`}</h2>${l.map(x=>`<div><p>${selo(x.cat)}${x.hora?` <small class="apoio">${x.hora}</small>`:''}${x.val?` <strong>${reais(x.val)}</strong>`:''}</p><p><span class="apoio">De</span> <strong>${esc(x.ret||'não veio a retirada')}</strong><br><span class="apoio">Para</span> <strong>${esc(x.ent||'não veio o destino')}</strong></p><div class="sim-nao"><button class="nao" data-act="dl-chegou-x" data-id="${x.id}" aria-label="Descartar esta corrida">${ic('x')}</button><button class="sim" data-act="dl-chegou" data-id="${x.id}" aria-label="Conferir e pôr na rota">${ic('ok')}</button></div></div>`).join('')}</section>`:''};
   function parado(el){
     const S=dados(),mes=iso().slice(0,7),m=S.turnos.filter(t=>t.data.startsWith(mes)),c=m.flatMap(t=>t.corridas),por=x=>c.filter(y=>y.cat===x),ganho=soma(c,x=>x.val),gas=soma(m,t=>t.gas),h=soma(m,t=>(t.fim-t.inicio)/36e5);
-    el.innerHTML=`<div class="topo"><div><h1>Delivery</h1><p class="apoio">Corridas do grupo e do iFood</p></div></div>
+    el.innerHTML=`<div class="topo"><div><h1>Delivery</h1><p class="apoio">Corridas do grupo e do iFood</p></div></div>${chegaram()}
       ${S.run?.saiu?'<div class="recado">Você está numa rota de pacotes. Encerre ela para começar o Delivery.</div>':''}
       <div class="ditado"><p class="fala">Ao começar, o app conta o tempo e os km. Depois é só ir falando as corridas.</p>
       <button class="bt faixa" data-act="dl-comecar">${ic('navegar')}Começar a rodar</button></div>
@@ -266,7 +272,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       if(esq){por(esq,{cat,ret:P.ret||{txt:''},ent:P.ent||{txt:''},val:v},+$('#d-pos').value);folha.close();return depoisDeMexer(esq.t)}
       if(c?.st==='feita'){Object.assign(c,{cat,ret:P.ret,ent:P.ent,val:v});mover(T(),c,+$('#d-pos').value);salvar();folha.close();return tela()}
       if(c){const igual=c.ret===P.ret&&c.ent===P.ent;Object.assign(c,{cat,ret:P.ret,ent:P.ent,val:v});if(igual){salvar();folha.close();return tela()}}
-      else{const t=T();t.corridas.push({id:Date.now().toString(36),n:++t.n,cat,ret:P.ret,ent:P.ent,val:v,st:'ir',criada:Date.now()})}
+      else{const t=T();t.corridas.push({id:Date.now().toString(36),n:++t.n,cat,ret:P.ret,ent:P.ent,val:v,st:'ir',criada:Date.now()});if(x.chegou)S.chegou=S.chegou.filter(y=>y.id!==x.chegou)}
       fechar()};
     folha.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const f=b.dataset.f,t=T();
       if(f==='primeiro'){t.fixa=c.id+(c.st==='ir'?'r':'e')}
@@ -393,6 +399,8 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     c.km=(c.km||0)+Math.max(0,t.gps.km-antes);const visto=t.marca.km;
     G.agora().then(()=>{if(T()!==t)return;const mais=t.gps.km-visto;if(mais>0&&mais<3&&t.marca.t===agora){c.km+=mais;t.marca.km=t.gps.km;salvar()}})}
   const acoes={
+    async 'dl-chegou'(b){const x=dados().chegou.find(x=>x.id===b.dataset.id);if(!x)return;if(!T()){await comecar();if(!T())return}formulario(null,{cat:x.cat,ret:x.ret,ent:x.ent,val:x.val,chegou:x.id})},
+    'dl-chegou-x'(b){const S=dados();S.chegou=S.chegou.filter(x=>x.id!==b.dataset.id);salvar();const y=scrollY;tela();scrollTo(0,y);aviso('Corrida descartada.')},
     'dl-comecar':comecar,'dl-parar':encerrar,'dl-tabela':tabela,'dl-lojas':lojas,'dl-faltou'(){esquecida(iso(),dados().ultCat)},'dl-pin-fim':terminarPino,'dl-colar':colar,'dl-falar':falar,'dl-digitar'(){formulario(null)},
     
     'dl-abrir'(b){const c=T()?.corridas.find(c=>c.id===b.dataset.id);if(c)c.pin?c.st==='feita'?folhaPino(c):terminarPino():formulario(c)},
@@ -401,5 +409,5 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       navigator.vibrate?.(120);if(c.st==='feita')setTimeout(distancias,3000);if(t.fixa===k)delete t.fixa;t.ordem.shift();delete t.trechos[k];salvar();tela();scrollTo(0,0);if(ehRet(k)&&(c.ent.prec==='bairro'||c.ent.falta))perguntaEndereco(c);
       if(!t.trechos[t.ordem[0]]&&ponto(t.ordem[0]||'')?.at)planejar(true)}
   };
-    return{distancias,achar,nomeLugar:nome,ponto5:pt,tela,vivo,guia,acoes,planejar,mensagem,turnos,esquecida,mover,campoPosicao,ligaPosicao};
+    return{receber,distancias,achar,nomeLugar:nome,ponto5:pt,tela,vivo,guia,acoes,planejar,mensagem,turnos,esquecida,mover,campoPosicao,ligaPosicao};
 }

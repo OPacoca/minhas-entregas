@@ -48,7 +48,7 @@ function ultima(t){
   const corpo=x=>x.replace(/^\[?[\d:/,\s]+(?:[ap]\.?m\.?)?\]?\s*(?:-\s*)?[^:\n]{2,60}:\s*/i,'').trim();let fim=p.findLastIndex(x=>/^eu+\b/i.test(corpo(x)));if(fim<=0)fim=p.length;
   return p.slice(0,fim).filter(x=>!NADA.test(corpo(x))).at(-1)||t}
 export function lerMensagem(t,comercios=[]){
-  t=ultima(t).replace(/\n\s*eu+\s*$/i,'');
+  t=t.replace(/\b(retirar|entregar|buscar|levar)em\b/gi,'$1 em');t=ultima(t).replace(/\n\s*eu+\s*$/i,'');
   let quem='';t=t.replace(/^\[\d{1,2}:\d{2}(?::\d{2})?,?\s+(\d{1,2}\/[\d/]+)\]/gm,'[$1 00:00]').replace(/\bvalor\s*:\s*/gi,'valor ').replace(/^\[?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s+\d{1,2}:\d{2}(?::\d{2})?\]?\s*(?:-\s*)?([^:\n]{2,60}):\s*/gm,(m,q)=>{quem=quem||q.trim();return''}).trim();
   const x=entender(t.replace(/\s*\n+\s*/g,', ')),tem=(a,n)=>(' '+chao(a)+' ').includes(' '+chao(n)+' ');
   const lojas=[...comercios].filter(c=>chao(c.nome)).sort((a,b)=>b.nome.length-a.nome.length);
