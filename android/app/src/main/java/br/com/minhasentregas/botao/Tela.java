@@ -3,6 +3,7 @@ package br.com.minhasentregas.botao;
 import android.Manifest;
 import android.app.Activity;
 import android.content.*;
+import android.content.pm.PackageManager;
 import android.media.projection.*;
 import android.net.Uri;
 import android.os.*;
@@ -36,7 +37,7 @@ public class Tela extends Activity {
       startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
       return;
     }
-    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0) { requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1); return; }
+    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1); return; }
     pedeTela();
   }
   @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { pedeTela(); }
