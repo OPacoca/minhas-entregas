@@ -5,10 +5,11 @@ import{proxima,medir,projeta,rumoEm,rumoEntre,giro,metros}from'./navega.js';
 import*as G from'./gravador.js';
 import*as Rd from'./radares.js';
 import{juntaDias,somaDias,rendimento,temAB}from'./financas.js';
-import{escolherLugar,cepDe}from'./busca.js';
+import{escolherLugar,cepDe,correio}from'./busca.js';
 import{localizar,lerLink,enderecoPerto}from'./lugares.js';
-import{ruasDe,parecido}from'./ruas.js';
+import{ruasDe,parecido,procurarRua}from'./ruas.js';
 import{criarPC,ehPC}from'./pc.js';
+import{abrirCamera,acertos}from'./camera.js';
 import*as Nv from'./nuvem.js';
 import{criarDelivery}from'./delivery.js';
 import{cor,temNome,empresaDita,conhecidas,appDe,pacoteDoLink,linkDoApp}from'./empresas.js';
@@ -88,7 +89,7 @@ function novo(texto,at,fixo,prec,mais){
   texto=texto.trim().replace(/[.]$/,'');if(!texto)return;
   let comp=mais?.comp||'';if(!mais){const q=separaComplemento(texto);texto=q.texto;comp=q.comp;if(!texto)return}
   texto=texto[0].toUpperCase()+texto.slice(1);
-  S.items.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),addr:texto,val:mais?.val??S.cfg.val,tipo:mais?mais.tipo||'':S.cfg.tipo,...(comp?{comp}:{}),st:'pend',...(at?{at,exato:true,...(fixo?{fixo:true}:{}),prec:prec||'rua'}:{})});
+  S.items.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),addr:texto,val:mais?.val??S.cfg.val,tipo:mais?mais.tipo||'':S.cfg.tipo,...(comp?{comp}:{}),...(mais?.cod?{cod:mais.cod}:{}),st:'pend',...(at?{at,exato:true,...(fixo?{fixo:true}:{}),prec:prec||'rua'}:{})});
   if(S.run)S.run.velha=true;
   salvar();
 }
@@ -119,8 +120,9 @@ function telaPacotes(){
     ${!falta&&convite&&!S.semConvite?`<div class="recado">Instale o app para abrir direto pela tela inicial, sem a barra do Chrome.<div class="dupla"><button class="link" data-act="instalar">Instalar</button><button class="link" data-act="depois">Agora não</button></div></div>`:''}
     ${porEmpresa(S.items).length>1?`<p class="contagem">${porEmpresa(S.items).map(([k,x])=>`<span>${selo(k)} ${x.n}</span>`).join('')}</p>`:''}
     <div class="ditado ${ouvindo?'ouvindo':''}">
-      <p class="fala ${ouvido?'':'vazia'}" id="fala">${ouvido?esc(ouvido):ouvindo?(temNome(S.cfg.tipo)?`Pode falar os endereços da ${esc(S.cfg.tipo)}. Para trocar, diga “usar” e o nome da empresa.`:'Pode falar. Um endereço por vez.'):'Pegue um pacote e fale o endereço: rua, número e bairro. Se tiver, fale também apartamento, bloco ou fundos.'}</p>
-      <div class="acoes"><button class="bt faixa" data-act="ditar">${ouvindo?ic('parar')+'Parar':ic('mic')+'Ditar endereços'}</button><button class="bt liso" data-act="digitar" aria-label="Digitar endereço">${ic('teclado')}</button></div>
+      <p class="fala ${ouvido?'':'vazia'}" id="fala">${ouvido?esc(ouvido):ouvindo?(temNome(S.cfg.tipo)?`Pode falar os endereços da ${esc(S.cfg.tipo)}. Para trocar, diga “usar” e o nome da empresa.`:'Pode falar. Um endereço por vez.'):'Bipe a etiqueta com a câmera, ou fale o endereço: rua, número, bairro e, se tiver, apartamento ou fundos.'}</p>
+      ${ouvindo?'':`<button class="bt faixa bipar" data-act="bipar">${ic('bipar')}Bipar etiquetas</button>`}
+      <div class="acoes"><button class="bt ${ouvindo?'faixa':'liso'}" data-act="ditar">${ouvindo?ic('parar')+'Parar':ic('mic')+'Ditar endereços'}</button><button class="bt liso" data-act="digitar" aria-label="Digitar endereço">${ic('teclado')}</button></div>
       ${S.cfg.valores.length>1?`<div class="valor-lista"><span>Próximos pacotes são da</span><div class="chips">${S.cfg.valores.map((x,k)=>`<button data-act="usar-valor" data-k="${k}" style="--c:${cor(x.n,S.cfg.valores)}" aria-pressed="${x.n===S.cfg.tipo}">${rotulo(x)}</button>`).join('')}</div></div>`:`<button class="valor" data-act="valor"><span>Recebo por pacote</span><b>${reais(S.cfg.val)}</b></button>`}
     </div>
     ${n?`<ol class="paradas">${S.items.map((i,k)=>linhaParada(i,k+1)).join('')}</ol>${n>1&&!S.run?.saiu?'<button class="link vermelho" data-act="limpar-lista">Apagar todos os pacotes</button>':''}`:''}
@@ -141,6 +143,20 @@ function escutar(){
   voz.onerror=e=>{const m={'not-allowed':'Libere o microfone para este site nas permissões do Chrome.','service-not-allowed':'O ditado está bloqueado neste navegador. Use o Chrome.','audio-capture':'Não encontrei o microfone.',network:'O ditado precisa de internet.'}[e.error];if(m){ouvindo=false;aviso(m)}};
   voz.onend=()=>{if(ouvindo)setTimeout(()=>ouvindo&&escutar(),250);else{ouvido='';if(pagina==='pacotes')telaPacotes()}};
   try{voz.start()}catch{ouvindo=false}
+}
+/* câmera das etiquetas */
+function bipar(){
+  const base=ruasDe(S.cfg.city).catch(()=>null),jaJa=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+  const doTipo=n=>S.cfg.valores.find(x=>x.n===n)||(empresaDita('usar '+n,S.cfg.valores)?.n&&S.cfg.valores.find(x=>x.n===empresaDita('usar '+n,S.cfg.valores).n));
+  let avisar='';
+  abrirCamera({cidade:S.cfg.city,correio:c=>jaJa(correio(c).then(l=>l.length?l:null).catch(()=>null),3500),
+    procurar:async(rua,n,b)=>{const m=await jaJa(base,1500);return m?procurarRua(m,rua,n,b).slice(0,3):[]},
+    empresas:()=>[...new Set([...S.cfg.valores.map(x=>x.n).filter(temNome),'J&T','Loggi'].map(n=>doTipo(n)?.n||n))].map(n=>({n,cor:cor(n,S.cfg.valores)})),
+    atual:()=>S.cfg.tipo,cor:n=>temNome(n)?cor(n,S.cfg.valores):'#2c3a4e',itens:()=>S.items,
+    iguais:x=>pendentes().filter(i=>mesmaCasa(i,x)).length,
+    poe(x){let v=doTipo(x.tipo);if(!v&&temNome(x.tipo)){v={n:x.tipo,v:S.cfg.val};if(S.cfg.valores.length===1&&S.cfg.valores[0].n==='Pacote')S.cfg.valores=[];S.cfg.valores.push(v);avisar=`${v.n} criada com ${reais(v.v)} por pacote. Confira o valor em Ajustes.`}
+      novo(x.addr,x.at,false,x.prec,{comp:x.comp,val:v?.v??S.cfg.val,tipo:v?.n||x.tipo||S.cfg.tipo,cod:x.cod})},
+    fim(n){desenhar();if(avisar)aviso(avisar);else if(n)aviso(`${n} ${n===1?'pacote colocado':'pacotes colocados'} na lista. ${acertos()}`.trim())}});
 }
 function pararDitado(){if(ouvindo){ouvindo=false;ouvido='';voz?.stop()}}
 
@@ -763,7 +779,7 @@ const FAZ={
   'editar-parada'(b){const d=S.days.find(d=>d.date===diaAberto),x=d?.list?.[+b.dataset.k];if(x)folhaPacoteDia(diaAberto,x)},
   'valor-corrida'(b){const t=S.turnos.find(t=>t.inicio===+b.dataset.t);if(t)folhaValorCorrida(t,+b.dataset.i);else{ir('delivery');aviso('Essa corrida é do turno aberto. Toque nela aqui para mudar.')}},
   async 'apagar-turno'(b){if(!await perguntar('Apagar este turno?','O tempo, os km e as corridas dele somem. Não dá para desfazer.','Apagar turno',true))return;S.turnos=S.turnos.filter(t=>t.inicio!==+b.dataset.i);salvar();telaDia()},
-  digitar(){pararDitado();novaBusca('')},valor(){pararDitado();folhaValor()},
+  digitar(){pararDitado();novaBusca('')},bipar(){pararDitado();bipar()},valor(){pararDitado();folhaValor()},
   abrir(b){pararDitado();const i=item(b.dataset.id);if(i)folhaEndereco(i)},
   'ver-rota'(){pararDitado();if(S.run&&!S.run.velha&&!S.run.semMapa&&pendentes().every(i=>S.run.ordem.includes(i.id)))return ir('rota');calcular()},
   ampliar(b){const g=$('#mapa').classList.toggle('grande');b.setAttribute('aria-pressed',g);b.setAttribute('aria-label',g?'Diminuir o mapa':'Ampliar o mapa');enquadrar()},
