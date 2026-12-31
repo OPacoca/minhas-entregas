@@ -38,7 +38,7 @@ const ROTAS={
   async 'POST /criar'({db,b,ip,env}){
     const u=nomeDe(b.u),k=chave(b.k),rec=chave(b.rec),f=[[`c:${ip}`,10,DIA]];await freio(db,f);
     if(await db.prepare('SELECT 1 FROM contas WHERE u=?').bind(u).first())throw new Erro(409,'existe');
-    const max=+env.MAX_CONTAS||0;if(max&&(await db.prepare('SELECT count(*) n FROM contas').first()).n>=max)throw new Erro(403,'cheio');
+    const max=+env.MAX_CONTAS||20;if((await db.prepare('SELECT count(*) n FROM contas').first()).n>=max)throw new Erro(403,'cheio');
     await conta1(db,f);const sal=sorteio(16);let id;
     try{id=(await db.prepare('INSERT INTO contas(u,sal,k,rec,criada) VALUES(?,?,?,?,?) RETURNING id').bind(u,sal,await resumo(sal+k),await resumo(sal+rec),Date.now()).first()).id}
     catch(e){if(/UNIQUE/.test(e.message))throw new Erro(409,'existe');throw e}
@@ -85,7 +85,7 @@ const ROTAS={
 };
 
 export default{async fetch(req,env){
-  const url=new URL(req.url),o=req.headers.get('Origin'),livre=(env.ORIGENS||'').split(',').includes(o);
+  const url=new URL(req.url),o=req.headers.get('Origin'),livre=(env.ORIGENS||'https://opacoca.github.io').split(',').includes(o);
   const cab={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',Vary:'Origin',...(livre?{'Access-Control-Allow-Origin':o,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST','Access-Control-Max-Age':'86400'}:{})};
   const sai=(x,st=200)=>new Response(JSON.stringify(x),{status:st,headers:cab});
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cab});
