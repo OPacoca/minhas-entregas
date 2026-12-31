@@ -20,8 +20,8 @@ export const temAB=c=>c.ab>.05;
    Hora e km rodados são do dia inteiro e ficam no quadro geral */
 export function rendimento(t){
   const r=[];
-  if(t.nP)r.push({nome:'Pacotes',km:t.kmP,porKm:t.kmP>.5?t.gPkm/t.kmP:0,media:t.gP/t.nP,fora:0});
+  if(t.nP)r.push({nome:'Pacotes',km:t.kmP,porKm:t.kmP>.5?t.gPkm/t.kmP:0,media:t.gP/t.nP,n:t.nP,fora:0});
   for(const[k,nome]of[['grupo','Grupo'],['ifood','iFood']]){
     const v=t[k].filter(c=>c.val>0);if(!v.length)continue;const l=v.filter(temAB),km=soma(l,c=>c.ab);
-    r.push({nome,km,porKm:km?soma(l,c=>c.val)/km:0,media:soma(v,c=>c.val)/v.length,fora:v.length-l.length,dl:true})}
+    r.push({nome,km,porKm:km?soma(l,c=>c.val)/km:0,media:soma(v,c=>c.val)/v.length,n:t[k].length,fora:v.length-l.length,dl:true})}
   return r}
