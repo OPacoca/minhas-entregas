@@ -71,5 +71,5 @@ export async function conferir(et,o){
   if(!bairro)bairro=y?.bairro||b.bairro||'';
   const comp=[...b.comp];if(b.bairro&&/resid|condom|edif|pr[eé]dio|villag|bloco|torre/i.test(b.bairro)&&o.parecido(b.bairro,bairro)<.8)comp.unshift(b.bairro);
   if(!b.n)duvida='sem';
-  return{addr:[rua,b.n,bairro,...(fora?[x.cidade,x.uf]:[])].filter(Boolean).join(', '),comp:comp.join(', '),empresa:et.empresa,cod:et.cod,casa,...(casa?{at:y.at,prec:'numero'}:{}),duvida:casa&&duvida==='numero'?'':duvida,certo:ok&&!!b.n&&casa};
+  return{addr:[rua,b.n,bairro,...(fora?[x.cidade,x.uf]:[])].filter(Boolean).join(', '),comp:comp.join(', '),empresa:et.empresa,cod:et.cod,casa,onde:casa?'numero':ok&&y?.s>=.82?y.prec:'',...(casa?{at:y.at,prec:'numero'}:{}),duvida:casa&&duvida==='numero'?'':duvida,certo:ok&&!!b.n&&casa};
 }

@@ -99,10 +99,21 @@ const certeza=i=>i.fixo?'Ponto marcado por você':i.prec==='numero'?'Casa locali
 const selo=n=>temNome(n)?`<span class="empresa" style="--c:${cor(n,S.cfg.valores)}">${esc(n)}</span>`:'';
 const porEmpresa=l=>{const m=new Map();for(const i of l)if(temNome(i.tipo??i.t)){const k=i.tipo??i.t,x=m.get(k)||{n:0,v:0};x.n++;x.v+=i.val??i.v;m.set(k,x)}return[...m]};
 const rotulo=x=>`${esc(x.n)}${x.v?` <b>${reais(x.v)}</b>`:''}`;
+/* assim que o endereço entra na lista, já procura a casa (lista de ruas guardada no celular, sem gastar o mapa) */
+const vistos=new Map();let vendo=false;
+async function verCasas(){
+  if(vendo||ehPC)return;vendo=true;let mudou=false;
+  try{for(let i;(i=pendentes().find(i=>i.at===undefined&&vistos.get(i.id)!==i.addr));){
+      const a=i.addr;vistos.set(i.id,a);const g=await localizar(a,{cidade:S.cfg.city,temChave:false}).catch(()=>null);
+      if(item(i.id)!==i||i.addr!==a||i.at!==undefined)continue;mudou=true;
+      if(g&&!g.soBairro&&!g.duvida)Object.assign(i,{achou:'',exato:false,cidade:false,duvida:'',soBairro:false},g);
+      if(pagina==='pacotes'&&!document.querySelector('dialog[open]')){salvar();telaPacotes()}}
+  }finally{vendo=false;if(mudou){salvar();if(pagina==='pacotes'&&!document.querySelector('dialog[open]'))telaPacotes()}}}
+const procurando=i=>i.st!=='pend'||i.at!==undefined?'':vistos.get(i.id)===i.addr&&!vendo?'Ainda não achei. Procuro no mapa ao abrir a rota':'Procurando a casa';
 function linhaParada(i,n,extra=''){
   const p=partes(i.addr),l=legenda(i),alerta=i.st==='pend'&&l;
   const bola=`<span class="num ${i.st==='done'?'ok':i.st==='fail'?'nao':i.num?extra:'cinza'}">${i.num?etiqueta(i):S.run?'novo':n}</span>`;
-  return`<li class="${i.st==='pend'?'':'feita'}">${bola}<button class="par" data-act="abrir" data-id="${i.id}"><span><span class="rua">${esc(p.rua)}${p.n?', '+esc(p.n):''}</span>${selo(i.tipo)}${i.comp?`<small class="comp">${esc(i.comp)}</small>`:''}${p.bairro?`<small>${esc(p.bairro)}</small>`:''}${l?`<small class="${alerta?'aviso':''}">${l}</small>`:i.st==='pend'&&certeza(i)?`<small class="verde">${certeza(i)}</small>`:''}</span><span class="lado">${i.prev&&i.st==='pend'&&pagina==='rota'?`${hora(i.prev)}<small>${reais(i.val)}</small>`:reais(i.val)}</span></button></li>`;
+  return`<li class="${i.st==='pend'?'':'feita'}">${bola}<button class="par" data-act="abrir" data-id="${i.id}"><span><span class="rua">${esc(p.rua)}${p.n?', '+esc(p.n):''}</span>${selo(i.tipo)}${i.comp?`<small class="comp">${esc(i.comp)}</small>`:''}${p.bairro?`<small>${esc(p.bairro)}</small>`:''}${l?`<small class="${alerta?'aviso':''}">${l}</small>`:i.st==='pend'&&certeza(i)?`<small class="verde">${certeza(i)}</small>`:pagina==='pacotes'&&procurando(i)?`<small>${procurando(i)}</small>`:''}</span><span class="lado">${i.prev&&i.st==='pend'&&pagina==='rota'?`${hora(i.prev)}<small>${reais(i.val)}</small>`:reais(i.val)}</span></button></li>`;
 }
 let ouvindo=false,ouvido='',convite=null;
 const recadoConta=()=>Nv.ligada()?Nv.fora()?`<div class="recado">Tem uma rota aberta no seu outro celular.<button class="link" data-act="assumir">Continuar neste celular</button></div>`:''
@@ -120,13 +131,14 @@ function telaPacotes(){
     ${!falta&&convite&&!S.semConvite?`<div class="recado">Instale o app para abrir direto pela tela inicial, sem a barra do Chrome.<div class="dupla"><button class="link" data-act="instalar">Instalar</button><button class="link" data-act="depois">Agora não</button></div></div>`:''}
     ${porEmpresa(S.items).length>1?`<p class="contagem">${porEmpresa(S.items).map(([k,x])=>`<span>${selo(k)} ${x.n}</span>`).join('')}</p>`:''}
     <div class="ditado ${ouvindo?'ouvindo':''}">
-      <p class="fala ${ouvido?'':'vazia'}" id="fala">${ouvido?esc(ouvido):ouvindo?(temNome(S.cfg.tipo)?`Pode falar os endereços da ${esc(S.cfg.tipo)}. Para trocar, diga “usar” e o nome da empresa.`:'Pode falar. Um endereço por vez.'):'Bipe a etiqueta com a câmera, ou fale o endereço: rua, número, bairro e, se tiver, apartamento ou fundos.'}</p>
-      ${ouvindo?'':`<button class="bt faixa bipar" data-act="bipar">${ic('bipar')}Bipar etiquetas</button>`}
+      <p class="fala ${ouvido?'':'vazia'}" id="fala">${ouvido?esc(ouvido):ouvindo?(temNome(S.cfg.tipo)?`Pode falar os endereços da ${esc(S.cfg.tipo)}. Para trocar, diga “usar” e o nome da empresa.`:'Pode falar. Um endereço por vez.'):'Tire a foto da etiqueta, ou fale o endereço: rua, número, bairro e, se tiver, apartamento ou fundos.'}</p>
+      ${ouvindo?'':`<button class="bt faixa bipar" data-act="bipar">${ic('camera')}Foto da etiqueta</button>`}
       <div class="acoes"><button class="bt ${ouvindo?'faixa':'liso'}" data-act="ditar">${ouvindo?ic('parar')+'Parar':ic('mic')+'Ditar endereços'}</button><button class="bt liso" data-act="digitar" aria-label="Digitar endereço">${ic('teclado')}</button></div>
       ${S.cfg.valores.length>1?`<div class="valor-lista"><span>Próximos pacotes são da</span><div class="chips">${S.cfg.valores.map((x,k)=>`<button data-act="usar-valor" data-k="${k}" style="--c:${cor(x.n,S.cfg.valores)}" aria-pressed="${x.n===S.cfg.tipo}">${rotulo(x)}</button>`).join('')}</div></div>`:`<button class="valor" data-act="valor"><span>Recebo por pacote</span><b>${reais(S.cfg.val)}</b></button>`}
     </div>
     ${n?`<ol class="paradas">${S.items.map((i,k)=>linhaParada(i,k+1)).join('')}</ol>${n>1&&!S.run?.saiu?'<button class="link vermelho" data-act="limpar-lista">Apagar todos os pacotes</button>':''}`:''}
     ${pend?`<div class="fixo"><button class="bt azul" data-act="ver-rota">${ic('rota')}Ver rota com ${pend} ${pend===1?'entrega':'entregas'}</button></div>`:''}`;
+  verCasas();
 }
 function usarEmpresa(n){let x=S.cfg.valores.find(x=>x.n===n);const nova=!x;
   if(nova){x={n,v:S.cfg.val};if(S.cfg.valores.length===1&&S.cfg.valores[0].n==='Pacote')S.cfg.valores=[];S.cfg.valores.push(x)}
