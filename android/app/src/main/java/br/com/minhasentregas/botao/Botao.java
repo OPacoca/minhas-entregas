@@ -56,7 +56,7 @@ public class Botao extends Service {
     final MediaProjection esta = proj;
     proj.registerCallback(new MediaProjection.Callback() {
       /* o Android encerra a leitura quando a tela é bloqueada: o botão fica cinza e pede de novo no toque */
-      @Override public void onStop() { if (proj == esta) { proj = null; soltaTela(); pinta(); } }
+      @Override public void onStop() { Log.i(CANAL, "projecao parou"); if (proj == esta) { proj = null; soltaTela(); pinta(); } }
     }, h);
     if (!vivo) { vivo = true; monta(); }
     pinta();
@@ -110,6 +110,7 @@ public class Botao extends Service {
   private DisplayMetrics medida() { DisplayMetrics m = new DisplayMetrics(); getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(m); return m; }
 
   private void toque() {
+    Log.i(CANAL, "toque, ocupado=" + ocupado + " pronta=" + pronta + " projecao=" + (proj != null));
     if (ocupado) return;
     if (proj == null) { startActivity(new Intent(this, Tela.class).putExtra("ligar", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
     if (!pronta) { mostra("O botão ainda está abrindo. Toque de novo em alguns segundos.", "nao"); return; }
@@ -133,7 +134,7 @@ public class Botao extends Service {
       }
       final ImageReader este = leitor; final boolean[] foi = {false};
       este.setOnImageAvailableListener(r -> {
-        Image im = r.acquireLatestImage(); if (im == null) return;
+        Log.i(CANAL, "imagem"); Image im = r.acquireLatestImage(); if (im == null) return;
         if (foi[0]) { im.close(); return; }
         foi[0] = true;
         Bitmap b;
@@ -148,7 +149,7 @@ public class Botao extends Service {
       h.postDelayed(() -> { if (!foi[0]) { foi[0] = true; if (tela != null) tela.setSurface(null); falha(); } }, 3000);
     } catch (Exception e) { Log.w(CANAL, e); falha(); }
   }
-  private void falha() { bola.setVisibility(View.VISIBLE); ocupado = false; mostra("Não consegui ler esta tela.", "nao"); }
+  private void falha() { Log.w(CANAL, "falhou"); bola.setVisibility(View.VISIBLE); ocupado = false; mostra("Não consegui ler esta tela.", "nao"); }
 
   private void le(Bitmap b) {
     rec.process(InputImage.fromBitmap(b, 0)).addOnSuccessListener(t -> {
@@ -165,6 +166,7 @@ public class Botao extends Service {
   }
 
   private void mostra(String t, String tipo) {
+    Log.i(CANAL, "aviso " + tipo);
     if (faixa == null) return;
     boolean ok = "ok".equals(tipo);
     faixa.setText(t); faixa.setBackgroundColor(ok ? 0xF20B7A4B : 0xF21A2230); faixa.setVisibility(View.VISIBLE); h.removeCallbacks(some); h.postDelayed(some, ok ? 6000 : 4000);

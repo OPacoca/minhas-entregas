@@ -15,6 +15,7 @@ adb shell input keyevent HOME; sleep 2
 D=$(adb shell wm density | tail -1 | grep -o '[0-9]*$'); X=$((38*D/160)); Y=$((338*D/160)); echo "toque $X $Y"
 adb shell input tap $X $Y; sleep 1; foto tocou; sleep 3; foto depois
 adb shell input tap $X $Y; sleep 3; foto denovo
+echo "JANELAS:"; adb shell dumpsys window windows | grep -A12 "minhasentregas" | grep -E "Window #|mFrame|frame=|touchable|isVisible|mAttrs" | head -30
 echo "SERVICO: $(adb shell dumpsys activity services $P | grep -c 'isForeground=true')"
-echo "ERROS:"; adb logcat -d | grep -E "FATAL|AndroidRuntime|$P.*(Exception|Error)|[WEI] botao" | head -40
+echo "ERROS:"; adb logcat -d | grep -iE "FATAL|AndroidRuntime: [^>SCEU]|untrusted|obscur|$P.*(Exception|Error)|[WEI] botao" | head -40
 exit 0
