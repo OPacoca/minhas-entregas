@@ -11,7 +11,7 @@ function muda(m){if(m===modo)return;modo=m;avisa(m);desenha();caixa().classList.
 const caixa=()=>document.getElementById('mapa');
 const no=(c,h='')=>{const e=document.createElement('div');e.className=c;e.innerHTML=h;return e};
 const lar='<svg class="ic"><use href="#i-casa"/></svg>';
-const COR={agora:'#1d4fd8',borda:'#0c2f78',depois:'#7f9fe6',depoisBorda:'#5b7bc4',feito:'#9aa7b8',feitoBorda:'#7e8b9c'};
+const COR={agora:'#1d4fd8',borda:'#0c2f78',depois:'#7f9fe6',depoisBorda:'#5b7bc4',feito:'#9aa7b8',feitoBorda:'#7e8b9c',dl:'#8a55d6',dlBorda:'#5a3a9c'};
 
 function limites(pts){return[[Math.min(...pts.map(c=>c[0])),Math.min(...pts.map(c=>c[1]))],[Math.max(...pts.map(c=>c[0])),Math.max(...pts.map(c=>c[1]))]]}
 /* no resumo mostra tudo; entregando, só o trecho até a próxima parada */
@@ -54,7 +54,7 @@ async function estilo(){
 function seta(){const n=40,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.strokeStyle='#fff';x.lineWidth=6;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(14,9);x.lineTo(27,20);x.lineTo(14,31);x.stroke();return x.getImageData(0,0,n,n)}
 
 /* guiando: o que já passou some; de perto aparece só o caminho até a próxima parada */
-const ORDEM={feito:0,depois:1,agora:2};
+const ORDEM={feito:0,depois:1,dl:1,agora:2};
 function dados(d){const l=[];
   for(const t of d.trechos){if(d.foco&&(t.fase==='feito'||(t.fase==='depois'&&modo==='perto')))continue;
     l.push({type:'Feature',properties:{fase:t.fase,o:ORDEM[t.fase]},geometry:{type:'LineString',coordinates:d.foco&&t.fase==='agora'&&naLinha&&naLinha.pts===t.pts?resto(naLinha,sMostra):t.pts}})}
@@ -73,7 +73,7 @@ function pinta(){
   else{
     mapa.addSource('rota',{type:'geojson',data:g});mapa.addImage('seta',seta(),{pixelRatio:3});
     const antes=mapa.getStyle().layers.find(l=>l.type==='symbol'&&l.layout?.['text-field'])?.id,lj={'line-join':'round','line-cap':'round','line-sort-key':['get','o']};
-    const cor=b=>['match',['get','fase'],'agora',b?COR.borda:COR.agora,'depois',b?COR.depoisBorda:COR.depois,b?COR.feitoBorda:COR.feito];
+    const cor=b=>['match',['get','fase'],'agora',b?COR.borda:COR.agora,'depois',b?COR.depoisBorda:COR.depois,'dl',b?COR.dlBorda:COR.dl,b?COR.feitoBorda:COR.feito];
     const larg=(a,b)=>['interpolate',['linear'],['zoom'],11,a,16,b];
     mapa.addLayer({id:'rota-borda',type:'line',source:'rota',layout:lj,paint:{'line-color':cor(true),'line-width':larg(6,12)}},antes);
     mapa.addLayer({id:'rota-linha',type:'line',source:'rota',layout:lj,paint:{'line-color':cor(false),'line-width':larg(4,8.5)}},antes);

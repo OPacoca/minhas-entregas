@@ -141,7 +141,7 @@ button{cursor:pointer}
 .selo{display:inline-block;font-size:14px;font-weight:700}
 .sec{margin:26px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .semana{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:150px;margin:6px 0 4px}
-.semana div{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;text-align:center;font-size:13px;color:var(--apoio);gap:4px}
+.semana button{padding:0;border:0;background:none;font-weight:500;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;text-align:center;font-size:13px;color:var(--apoio);gap:4px}
 .semana i{display:block;background:var(--placa);border-radius:4px 4px 0 0;min-height:3px}
 .semana i.zero{background:var(--linha)}
 .semana b{color:var(--asfalto);font-size:13px}
@@ -404,3 +404,21 @@ body.alerta #borda{display:block;animation:borda .9s steps(1) infinite}
 .opcao .ic{color:var(--placa)}.opcao strong{display:block;font-size:16px}.opcao small{display:block;color:var(--apoio);font-size:14px;font-weight:500;margin-top:2px}
 .achado a.link{display:inline-block;margin-right:18px;text-decoration:none}
 body:has(.pg.on .veloc.solto) #radar{top:calc(108px + env(safe-area-inset-top,0px))}
+
+/* ganhos somados e dia detalhado */
+.conta .meio dt{color:var(--asfalto);font-weight:700}.conta .meio dd{font-size:18px}
+.semana i.p{border-radius:0}.semana i.g{background:#8a55d6;border-radius:0}.semana i.i{background:#c3161c;border-radius:0}
+.semana button i:first-of-type{border-radius:4px 4px 0 0}.semana button{gap:0}.semana b{margin-bottom:4px}.semana button i:last-of-type{margin-bottom:4px}
+.semana button:disabled{opacity:1;cursor:default}
+.cores{display:flex;gap:16px;font-size:14px;color:var(--apoio);margin-bottom:8px}.cores span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;background:var(--placa)}.cores .g::before{background:#8a55d6}.cores .i::before{background:#c3161c}
+.lote .v small{display:block;font-size:14px;font-weight:600}
+.rende{width:100%;border-collapse:collapse;background:var(--papel);border-radius:12px;overflow:hidden;margin-bottom:8px}
+.rende th,.rende td{padding:11px 12px 8px;text-align:right;font-weight:700;font-size:15px;white-space:nowrap}.rende th:first-child{text-align:left;white-space:normal}
+.rende thead th{color:var(--apoio);font-size:13px;font-weight:600;padding-bottom:2px}.rende tbody tr+tr{border-top:1px solid #e6ebf1}
+.rende .campeao th,.rende .campeao td:nth-child(2){color:var(--verde)}
+.secao{border-top:1px solid var(--linha);padding:4px 0 12px}
+.secao summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:58px;cursor:pointer;list-style:none;font-weight:800;font-size:18px}
+.secao summary::-webkit-details-marker{display:none}.secao summary h2{margin:0!important;font-size:21px}.secao summary h2::before{content:"";display:inline-block;width:9px;height:9px;border-right:3px solid var(--placa);border-bottom:3px solid var(--placa);transform:rotate(-45deg);margin-right:12px;transition:transform .15s}.secao[open] summary h2::before{transform:translateY(-3px) rotate(45deg)}
+.turno{padding:0 0 12px}.turno+.turno{border-top:1px solid var(--linha);padding-top:12px}
+.num.dgrupo,.pino.dgrupo{background:#5a3a9c}.num.difood,.pino.difood{background:#c3161c}
+.par .lado.aviso{color:#8a5300}

@@ -3,7 +3,7 @@
    turno: {data, inicio, veh, n, gps, corridas:[{id,n,cat,ret,ent,val,st:'ir|levar|feita',criada,pegou,em}], ordem:[k], trechos:{k:{km,seg,pts}}, fixa}
    iFood por pino (c.pin): começa onde a pessoa pegou, termina onde entregou, sem endereço; guarda km e pede o valor no fim.
    ponto (ret e ent): {txt, end, at, bairro, prec, aprox}; k = id+'r' (retirar) ou id+'e' (entregar) */
-import{reais,virgula,numero,iso,porExtenso,dia,tempo,hora,quilometros,soma,partes,separaComplemento,medias}from'./contas.js';
+import{reais,virgula,numero,iso,porExtenso,dia,tempo,hora,quilometros,soma,partes,separaComplemento,medias,codifica}from'./contas.js';
 import*as R from'./rotas.js';
 import*as G from'./gravador.js';
 import{mostrar}from'./mapa.js';
@@ -93,11 +93,16 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     if(!await gps(0)&&T())aviso('Sem localização não dá para contar os km. Libere ela para este site nas permissões do Chrome.');
   }
   const contas=(t,fim)=>{const f=t.corridas.filter(c=>c.st==='feita'),ganho=soma(f,c=>c.val),km=t.gps?t.gps.km:t.km,gas=t.gas??km*porKm(t.veh),seg=(fim-t.inicio)/1000;return{f,ganho,km,gas,seg,limpo:ganho-gas}};
+  /* o turno como fica guardado */
+  const pt=p=>p?.at?.map(v=>+v.toFixed(5));
+  const ficha=(t,fim)=>{const c=contas(t,fim);return{data:t.data,inicio:t.inicio,fim,veh:t.veh,km:+c.km.toFixed(3),est:+t.gps.est.toFixed(3),gas:+c.gas.toFixed(3),linha:t.gps.pts.length>1?codifica(t.gps.pts):'',
+    corridas:c.f.map(x=>({n:x.n,cat:x.cat,...(x.pin?{pin:1,km:x.km}:{}),st:'feita',val:x.val,r:nome(x.ret),e:nome(x.ent),rb:x.ret?.bairro||'',eb:x.ent?.bairro||'',ra:pt(x.ret),ea:pt(x.ent),criada:x.criada||0,pegou:x.pegou||0,em:x.em}))}};
+  const turnos=()=>{const t=T();return[...(t&&(t.corridas.some(c=>c.st==='feita')||t.gps.km>.2)?[{...ficha(t,Date.now()),aberto:true}]:[]),...dados().turnos]};
   async function encerrar(){
     const ab=abertas().length;await G.agora();
     if(!await perguntar('Parar de rodar?',ab?`<strong>${ab===1?'1 corrida aberta não entra':ab+' corridas abertas não entram'} na conta.</strong> Se já fez, marque antes.`:'O tempo e os km deste turno ficam guardados.','Parar de rodar'))return;
     const t=T(),fim=Date.now(),c=contas(t,fim);
-    if(c.f.length||c.km>.2||c.seg>300)dados().turnos.unshift({data:t.data,inicio:t.inicio,fim,veh:t.veh,km:+c.km.toFixed(3),est:+t.gps.est.toFixed(3),gas:+c.gas.toFixed(3),corridas:c.f.map(x=>({cat:x.cat,...(x.pin?{pin:1,km:x.km}:{}),st:'feita',val:x.val,r:nome(x.ret),e:nome(x.ent),pegou:x.pegou||0,em:x.em}))});
+    if(c.f.length||c.km>.2||c.seg>300)dados().turnos.unshift(ficha(t,fim));
     dados().turno=null;G.parar();apaga();salvar();tela();aviso('Turno guardado.')}
 
   /* ---------- tela ---------- */
@@ -146,20 +151,11 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       <button class="lote" data-act="dl-tabela"><span><strong>Tabela de preços do grupo</strong><br><span class="apoio">${S.precos.length?`${S.precos.length} ${S.precos.length===1?'bairro':'bairros'} com valor`:'Na primeira vez de cada bairro, eu pergunto o valor'}</span></span><span class="v">${ic('seta')}</span></button>
       <button class="lote" data-act="dl-lojas"><span><strong>Comércios guardados</strong><br><span class="apoio">${S.comercios.length?`${S.comercios.length} com endereço`:'Guarde onde fica cada retirada'}</span></span><span class="v">${ic('seta')}</span></button>
       ${m.length?`<div class="sec"><h2>Este mês</h2></div><dl class="conta">${['grupo','ifood'].filter(x=>por(x).length).map(x=>`<div><dt>${selo(x)} ${por(x).length} ${por(x).length===1?'corrida':'corridas'}</dt><dd>${reais(soma(por(x),y=>y.val))}</dd></div>`).join('')}<div><dt>Combustível, ${quilometros(soma(m,t=>t.km))}</dt><dd>− ${reais(gas)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${ganho<gas?'vermelho':'verde'}">${reais(ganho-gas)}</dd></div></dl>${medias({ganho,limpo:ganho-gas,km:soma(m,t=>t.km),seg:h*3600,n:c.length},'corrida')}${porTipo(c)}`:''}
-      ${S.turnos.length?`<div class="sec"><h2>Turnos</h2></div>${S.turnos.slice(0,40).map((t,i)=>`<button class="lote" data-act="dl-turno" data-i="${i}"><span><strong>${porExtenso(t.data)}</strong><br><span class="apoio">${tempo((t.fim-t.inicio)/1000)}, ${quilometros(t.km)}, ${t.corridas.length} ${t.corridas.length===1?'corrida':'corridas'}</span></span><span class="v">${reais(soma(t.corridas,x=>x.val))}${ic('seta')}</span></button>`).join('')}`:''}`;
+      ${S.turnos.length?`<div class="sec"><h2>Turnos</h2></div>${S.turnos.slice(0,40).map((t,i)=>`<button class="lote" data-act="dia" data-d="${t.data}"><span><strong>${porExtenso(t.data)}</strong><br><span class="apoio">${tempo((t.fim-t.inicio)/1000)}, ${quilometros(t.km)}, ${t.corridas.length} ${t.corridas.length===1?'corrida':'corridas'}</span></span><span class="v">${reais(soma(t.corridas,x=>x.val))}${ic('seta')}</span></button>`).join('')}`:''}`;
   }
   /* iFood por pino tem km e tempo próprios; do grupo, a média por corrida */
   const porTipo=l=>['grupo','ifood'].map(x=>{const a=l.filter(c=>c.cat===x&&c.val>0);if(!a.length)return'';const p=a.filter(c=>c.pin&&c.km>.1),km=soma(p,c=>c.km),h=soma(p,c=>(c.em-c.pegou)/36e5);
     return`<p class="compara">${selo(x)} média de <strong>${reais(soma(a,c=>c.val)/a.length)}</strong> por corrida${km?`, ${reais(soma(p,c=>c.val)/km)} por km${h>.02?` e ${reais(soma(p,c=>c.val)/h)} por hora em corrida`:''}`:''}.</p>`}).join('');
-  function verTurno(i){const t=dados().turnos[i],c=contas(t,t.fim);
-    abrirFolha(`<h2>${porExtenso(t.data)}</h2><p>Das ${hora(t.inicio)} às ${hora(t.fim)}. <strong>${tempo(c.seg)} rodando.</strong></p>
-      <dl class="conta"><div><dt>Ganho</dt><dd>${reais(c.ganho)}</dd></div><div><dt>Combustível, ${quilometros(t.km)}</dt><dd>− ${reais(t.gas)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${c.limpo<0?'vermelho':'verde'}">${reais(c.limpo)}</dd></div></dl>
-      ${medias({ganho:c.ganho,limpo:c.limpo,km:t.km,seg:c.seg,n:c.f.length},'corrida')}${porTipo(c.f)}
-      <ol class="paradas">${t.corridas.map((x,n)=>`<li><span class="num ok">#${n+1}</span><div class="par"><span><span class="rua">${x.pin?esc(x.e||'Corrida do iFood'):`${esc(x.r)} para ${esc(x.e)}`}</span>${selo(x.cat)}${x.pin?`<small>${quilometros(x.km)} em ${tempo((x.em-x.pegou)/1000)}</small>`:''}</span><span class="lado">${hora(x.em)}<small>${reais(x.val)}</small></span></div></li>`).join('')}</ol>
-      <div class="passos"><button class="bt" data-f="ok">Fechar</button><button class="link vermelho" data-f="apaga">Apagar este turno</button></div>`);
-    folha.querySelector('[data-f=ok]').onclick=()=>folha.close();
-    folha.querySelector('[data-f=apaga]').onclick=async()=>{folha.close();if(!await perguntar('Apagar este turno?','O tempo, os km e as corridas dele somem. Não dá para desfazer.','Apagar turno',true))return;dados().turnos.splice(i,1);salvar();tela()}}
-
   /* ---------- falar ---------- */
   function ouvir(titulo,dica,usa){
     if(!Voz)return aviso('Este navegador não tem ditado. Abra no Chrome.');
@@ -347,14 +343,12 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
 
   const acoes={
     'dl-comecar':comecar,'dl-parar':encerrar,'dl-tabela':tabela,'dl-lojas':lojas,'dl-pin':pinar,'dl-pin-fim':terminarPino,'dl-colar':colar,'dl-falar':falar,'dl-digitar'(){formulario(null)},
-    'dl-turno'(b){verTurno(+b.dataset.i)},
+    
     'dl-abrir'(b){const c=T()?.corridas.find(c=>c.id===b.dataset.id);if(c)c.pin?c.st==='feita'?folhaPino(c):terminarPino():formulario(c)},
     'dl-feito'(b){const t=T(),k=b.dataset.k,c=corrida(k);if(!c||t.ordem[0]!==k)return;G.agora();
       if(ehRet(k)){c.st='levar';c.pegou=Date.now()}else{c.st='feita';c.em=Date.now()}
       navigator.vibrate?.(120);if(t.fixa===k)delete t.fixa;t.ordem.shift();delete t.trechos[k];salvar();tela();scrollTo(0,0);if(ehRet(k)&&c.ent.prec==='bairro')perguntaEndereco(c);
       if(!t.trechos[t.ordem[0]]&&ponto(t.ordem[0]||'')?.at)planejar(true)}
   };
-  /* linha para a tela de Ganhos */
-  const resumoMes=mes=>{const m=dados().turnos.filter(t=>t.data.startsWith(mes)),c=m.flatMap(t=>t.corridas),g=soma(c,x=>x.val);return c.length?{n:c.length,ganho:g,limpo:g-soma(m,t=>t.gas)}:null};
-  return{tela,vivo,guia,acoes,resumoMes,planejar,mensagem};
+    return{tela,vivo,guia,acoes,planejar,mensagem,turnos};
 }
