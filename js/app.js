@@ -9,6 +9,7 @@ import{escolherLugar,cepDe}from'./busca.js';
 import{localizar,lerLink,enderecoPerto}from'./lugares.js';
 import{ruasDe,parecido}from'./ruas.js';
 import{criarPC,ehPC}from'./pc.js';
+import*as Nv from'./nuvem.js';
 import{criarDelivery}from'./delivery.js';
 import{cor,temNome,empresaDita,conhecidas,appDe,pacoteDoLink,linkDoApp}from'./empresas.js';
 
@@ -33,7 +34,7 @@ function carregar(d){
   return s;
 }
 let S;try{S=carregar(JSON.parse(localStorage.getItem(CHAVE)))}catch{S=carregar()}
-const salvar=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(S))}catch{
+const salvar=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(S));Nv.mexeu()}catch{
   /* sem espaço: solta o desenho das rotas mais antigas, os valores ficam */
   const velho=[...S.days].reverse().find(d=>d.rotas?.some(r=>r.linha.length));if(velho){velho.rotas.forEach(r=>r.linha=[]);return salvar()}
   const vt=[...S.turnos].reverse().find(t=>t.linha);if(vt){vt.linha='';return salvar()}
@@ -103,12 +104,15 @@ function linhaParada(i,n,extra=''){
   return`<li class="${i.st==='pend'?'':'feita'}">${bola}<button class="par" data-act="abrir" data-id="${i.id}"><span><span class="rua">${esc(p.rua)}${p.n?', '+esc(p.n):''}</span>${selo(i.tipo)}${i.comp?`<small class="comp">${esc(i.comp)}</small>`:''}${p.bairro?`<small>${esc(p.bairro)}</small>`:''}${l?`<small class="${alerta?'aviso':''}">${l}</small>`:i.st==='pend'&&certeza(i)?`<small class="verde">${certeza(i)}</small>`:''}</span><span class="lado">${i.prev&&i.st==='pend'&&pagina==='rota'?`${hora(i.prev)}<small>${reais(i.val)}</small>`:reais(i.val)}</span></button></li>`;
 }
 let ouvindo=false,ouvido='',convite=null;
+const recadoConta=()=>Nv.ligada()?Nv.fora()?`<div class="recado">Tem uma rota aberta no seu outro celular.<button class="link" data-act="assumir">Continuar neste celular</button></div>`:''
+  :`<div class="recado">${Nv.usuario()?'Sua conta saiu da internet neste celular. Entre de novo para continuar guardando.':'Agora a conta é a mesma no celular e no computador. Entre com o usuário e a senha que você já usa.'}<button class="link" data-act="conta">Entrar na conta</button></div>`;
 function telaPacotes(){
   const n=S.items.length,pend=pendentes().length,el=$('#pg-pacotes');el.classList.toggle('tem',pend>0);
   const falta=!S.cfg.key?'Falta a chave do mapa. Sem ela o app não calcula rota nem tempo.':S.cfg.dep&&!(S.cfg.home&&S.cfg.depot)?'Falta o endereço de casa e do depósito para descontar o combustível da busca.':'';
   el.innerHTML=`
     <div class="topo"><div><h1>Pacotes</h1><p class="apoio">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p></div>
       ${n?`<div><div class="soma">${reais(soma(S.items.filter(i=>i.st!=='fail'),i=>i.val))}</div><p class="apoio" style="text-align:right">${n} ${n===1?'pacote':'pacotes'}</p></div>`:''}</div>
+    ${recadoConta()}
     ${falta?`<div class="recado">${falta}<button class="link" data-act="ajustes">Abrir ajustes</button></div>`:''}
     ${!falta&&convite&&!S.semConvite?`<div class="recado">Instale o app para abrir direto pela tela inicial, sem a barra do Chrome.<div class="dupla"><button class="link" data-act="instalar">Instalar</button><button class="link" data-act="depois">Agora não</button></div></div>`:''}
     ${porEmpresa(S.items).length>1?`<p class="contagem">${porEmpresa(S.items).map(([k,x])=>`<span>${selo(k)} ${x.n}</span>`).join('')}</p>`:''}
@@ -613,7 +617,7 @@ function preencher(){
   for(const k of['home','depot'])$('#c-'+k).innerHTML=S.cfg[k]?`<span><strong>${esc(S.cfg[k])}</strong><small class="${S.cfg[k+'At']?'verde':'aviso'}">${S.cfg[k+'At']?'Confirmado no mapa':'Toque para confirmar no mapa'}</small></span>${ic('pino')}`:`<span>${k==='home'?'Procurar o endereço de casa':'Procurar o endereço do depósito'}</span>${ic('lupa')}`;
   $('#sugestoes').innerHTML=conhecidas.filter(n=>!S.cfg.valores.some(x=>x.n===n)).map(n=>`<button type="button" data-act="mais-valor" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('');
   $('#valores').innerHTML=S.cfg.valores.map(linhaValor).join('')||linhaValor({n:'',v:0});mascara($('#valores'));
-  telaInstalar();explica();
+  telaInstalar();explica();telaConta();
 }
 const linhaValor=x=>`<div class="linha-valor" data-o="${esc(x.n)}" data-v="${x.v}"><input data-nome value="${esc(x.n)}" placeholder="Nome da empresa" aria-label="Nome da empresa" enterkeyhint="done" autocomplete="off"><input data-reais inputmode="numeric" enterkeyhint="done" value="${x.v?virgula(x.v):''}" placeholder="0,00" aria-label="Valor em reais"><button type="button" class="redondo" data-act="tira-valor" aria-label="Tirar este valor">${ic('x')}</button>${temNome(x.n)?`<button type="button" class="link app" data-act="ligar-app" data-n="${esc(x.n)}">${appDe(x)?'App para dar baixa ligado':'Ligar o app para dar baixa'}</button>`:''}</div>`;
 const lerInt=k=>Math.max(k==='stop'?0:1,Math.min(k==='stop'?60:k==='cut'?27:31,Math.round(numero($('#c-'+k).value))));
@@ -739,40 +743,102 @@ const FAZ={
     folha.querySelector('form').onsubmit=async e=>{e.preventDefault();let d;
       try{const f=$('#r-arq').files[0];d=JSON.parse(f?await f.text():$('#r-txt').value);if(!Array.isArray(d.items)||!Array.isArray(d.days))throw 0}catch{return aviso('Essa cópia não está completa. Escolha o arquivo certo ou mande de novo.')}
       folha.close();
-      if((S.days.length||S.turnos.length||S.items.length)&&!await perguntar('Trocar os dados deste aparelho?','O que está aqui agora some e entra o que está na cópia.','Trocar pelos da cópia',true))return;
-      if((d.run?.saiu||d.turno)&&!await perguntar('Tem uma rota aberta nessa cópia','Quer continuar ela neste aparelho? Se for só para olhar, ela fica no outro e aqui aparece o que já foi encerrado.','Só olhar aqui',false,'Continuar a rota aqui'));
-      else if(d.run?.saiu||d.turno){d.run=null;d.turno=null}
-      const k=S.cfg.key;G.parar();S=carregar(d);S.cfg.key=k;salvar();if(gravando())ligarGravador();aviso('Cópia aberta.');ir('ganhos')}},
-  sair(){localStorage.removeItem(SESSAO);trancar()}
+      const tem=S.days.length||S.turnos.length||S.items.length;
+      if(tem){if(!await perguntar('Juntar com o que está aqui?','Entra o que está na cópia e falta neste aparelho. Nada daqui é apagado.','Juntar'))return;Nv.juntaCopia(S,carregar(d))}
+      else{if((d.run?.saiu||d.turno)&&await perguntar('Tem uma rota aberta nessa cópia','Quer continuar ela neste aparelho? Se for só para olhar, ela fica no outro e aqui aparece o que já foi encerrado.','Só olhar aqui',false,'Continuar a rota aqui')){d.run=null;d.turno=null}
+        const k=S.cfg.key;G.parar();S=carregar(d);S.cfg.key=k}
+      salvar();preencher();if(gravando())ligarGravador();aviso('Cópia aberta.');ir('ganhos')}},
+  conta(){mostraLogin(true)},assumir(){Nv.assumir()},
+  async sincronizar(){const ok=await guardaTudo();telaConta();aviso(ok?'Tudo guardado na sua conta.':FALA[Nv.estado().erro]||FALA.servidor)},
+  'codigo-novo'(){folhaSenha('Código novo','O código antigo deixa de valer.','Ver código novo',async k=>mostraCodigo(await Nv.codigoNovo(k)))},
+  'trocar-senha'(){folhaSenha('Trocar a senha','Os outros aparelhos vão pedir a senha nova.','Trocar senha',async(k,nk)=>{const c=await Nv.codigoNovo(k,nk);guardaTrava(nk);mostraCodigo(c,'Senha trocada')},true)},
+  'apagar-conta'(){folhaSenha('Apagar a conta','Apaga da internet e deste aparelho as entregas, os ganhos e os endereços. Não dá para desfazer.','Apagar tudo',async k=>{await Nv.apagarConta(k);G.parar();S=carregar();[CHAVE,LOGIN,SESSAO].forEach(x=>localStorage.removeItem(x));location.reload()})},
+  async sair(){
+    if(ehPC){espera('Saindo');await Nv.sair();Nv.esquece();[CHAVE,LOGIN,SESSAO,CHAVE+'.copia'].forEach(x=>localStorage.removeItem(x));return location.reload()}
+    if(gravando())return aviso('Encerre a rota antes de sair.');
+    if(Nv.ligada()){const ok=await guardaTudo();
+      if(!ok&&Nv.estado().pendente&&!await perguntar('Sair sem guardar?','Sem internet, o que você fez por último ainda não subiu. Fica neste celular e sobe quando você entrar de novo.','Sair mesmo assim'))return;
+      await Nv.sair()}
+    localStorage.removeItem(SESSAO);trancar();desenhar()}
 };
 document.addEventListener('click',e=>{const p=e.target.closest('[data-pg]');if(p)return ir(p.dataset.pg);const b=e.target.closest('[data-act]');if(b)FAZ[b.dataset.act]?.(b)});
 
-/* ---------- login: trava simples, só deste celular ---------- */
-const resumo=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-/* abre sempre em Entrar; Criar conta fica embaixo */
-let criando=false;
-function telaLogin(){
-  $('#l-tit').textContent=criando?'Criar conta':'Minhas Entregas';
-  $('#l-sub').textContent=criando?'Escolha um usuário e uma senha. A conta vale neste aparelho.':'Entre para ver suas entregas.';
-  $('#l-ok').textContent=criando?'Criar conta e entrar':'Entrar';$('#l-de-novo').hidden=!criando;$('#l-esqueci').hidden=criando;
-  $('#l-troca').textContent=criando?'Já tenho conta, entrar':'Criar conta';$('#l-ou').hidden=criando;
-  $('#l-pass').autocomplete=criando?'new-password':'current-password';$('#l-pass').value=$('#l-pass2').value='';$('#l-erro').textContent='';
+/* ---------- conta ---------- */
+/* LOGIN guarda só a conferência da senha, para abrir o app sem internet */
+const FALA={'sem-internet':'Sem internet. Tente de novo quando tiver sinal.',senha:'Usuário ou senha não conferem.',existe:'Esse usuário já existe. Se for você, toque em Já tenho conta. Se não, escolha outro nome.',usuario:'O usuário precisa ter de 3 a 60 letras.',espere:'Muitas tentativas. Espere 15 minutos e tente de novo.',cheio:'As contas novas estão fechadas por enquanto.',parada:'Esta conta está parada. Fale com quem cuida do app.',codigo:'Usuário ou código não conferem.',entrar:'Entre na conta de novo.',servidor:'O servidor não respondeu direito. Tente de novo daqui a pouco.'};
+let modo='entrar',podeVoltar=false;
+const guardaTrava=async k=>localStorage.setItem(LOGIN,'2:'+await Nv.resumo(k));
+const velha=()=>{const t=localStorage.getItem(LOGIN);return t&&!t.startsWith('2:')?t:''};
+/* a tela de espera é da própria conta: pode trocar os dados com ela aberta */
+let esperaConta=false;
+async function guardaTudo(){espera('Guardando na internet');esperaConta=true;try{return await Nv.sincroniza({tudo:true})}finally{esperaConta=false;espera()}}
+const temDados=()=>S.days.length+S.turnos.length+S.items.length>0;
+function telaLogin(m=modo,erro=''){
+  modo=m;const criar=m==='criar',cod=m==='codigo';
+  $('#l-tit').textContent=criar?'Criar conta':cod?'Esqueci a senha':'Minhas Entregas';
+  $('#l-sub').textContent=criar?'A mesma conta vale no celular e no computador.':cod?'Use o código que apareceu quando você criou a conta e escolha uma senha nova.':'Entre para ver suas entregas.';
+  $('#l-ok').textContent=criar?'Criar conta e entrar':cod?'Trocar senha e entrar':'Entrar';
+  $('#l-de-novo').hidden=!criar&&!cod;$('#l-cod').hidden=!cod;$('#l-esqueci').hidden=m!=='entrar';$('#l-ou').hidden=m!=='entrar';
+  $('#l-senha').textContent=cod?'Senha nova':'Senha';$('#l-troca').textContent=m==='entrar'?'Criar conta':'Já tenho conta, entrar';$('#l-volta').hidden=!podeVoltar;
+  $('#l-pass').autocomplete=m==='entrar'?'current-password':'new-password';$('#l-pass').value=$('#l-pass2').value='';$('#l-erro').textContent=erro;$('#login').scrollTop=0;
 }
+const mostraLogin=volta=>{podeVoltar=!!volta;telaLogin('entrar');if(Nv.usuario()&&!$('#l-user').value)$('#l-user').value=Nv.usuario();$('#login').classList.add('on')};
+/* quem já estava dentro continua dentro, mesmo sem internet; o computador só abre com a conta */
 function trancar(){
-  criando=false;telaLogin();
-  $('#login').classList.toggle('on',!(localStorage.getItem(LOGIN)&&+localStorage.getItem(SESSAO)>Date.now()));
-}
-$('#l-troca').onclick=()=>{
-  if(!criando&&localStorage.getItem(LOGIN))return $('#l-erro').textContent='Este aparelho já tem uma conta. Entre com ela, ou toque em Esqueci a senha.';
-  criando=!criando;telaLogin();$('#login').scrollTop=0;$('#l-user').focus()};
-$('#login form').onsubmit=async e=>{e.preventDefault();const u=$('#l-user').value.trim(),s=$('#l-pass').value,tem=localStorage.getItem(LOGIN),erro=t=>$('#l-erro').textContent=t;
-  if(!u)return erro('Preencha o usuário.');if(s.length<4)return erro(criando?'A senha precisa de 4 caracteres ou mais.':'Preencha a senha, com 4 caracteres ou mais.');
-  if(criando&&s!==$('#l-pass2').value)return erro('As duas senhas estão diferentes.');
-  if(!criando&&!tem)return erro('Este aparelho ainda não tem conta. Toque em Criar conta.');
-  const h=await resumo(u.toLowerCase()+':'+s);
-  if(criando)localStorage.setItem(LOGIN,h);else if(h!==tem)return erro('Usuário ou senha não conferem.');
-  localStorage.setItem(SESSAO,Date.now()+30*864e5);trancar()};
-$('#l-esqueci').onclick=async()=>{if(await perguntar('Apagar tudo e recomeçar?','A senha fica só neste aparelho e não dá para recuperar. Para criar outra, o app apaga entregas, ganhos e ajustes daqui.','Apagar tudo',true)){[CHAVE,LOGIN,SESSAO].forEach(k=>localStorage.removeItem(k));location.reload()}};
+  if(Nv.ligada()||(!ehPC&&localStorage.getItem(LOGIN)&&+localStorage.getItem(SESSAO)>Date.now()))$('#login').classList.remove('on');else mostraLogin()}
+$('#l-troca').onclick=()=>{telaLogin(modo==='entrar'?'criar':'entrar');$('#l-user').focus()};
+$('#l-esqueci').onclick=()=>{telaLogin('codigo');$('#l-user').focus()};
+$('#l-volta').onclick=()=>$('#login').classList.remove('on');
+$('#login form').onsubmit=async e=>{e.preventDefault();
+  const u=$('#l-user').value.trim(),s=$('#l-pass').value,erro=t=>{$('#l-erro').textContent=t;$('#l-erro').scrollIntoView({block:'nearest'})};erro('');
+  if(!u)return erro('Preencha o usuário.');if(!s)return erro('Preencha a senha.');
+  if(modo!=='entrar'){if(s.length<8)return erro('A senha precisa de 8 letras ou números, ou mais.');if(s!==$('#l-pass2').value)return erro('As duas senhas estão diferentes.')}
+  if(modo==='codigo'&&$('#l-codigo').value.replace(/[^a-z0-9]/gi,'').length!==16)return erro('O código tem 16 letras e números.');
+  /* dados de outra conta neste aparelho: não mistura */
+  const dono=Nv.usuario(),outro=dono&&dono!==Nv.nomeLimpo(u);
+  if(outro&&!ehPC){
+    if(Nv.estado().pendente||(!Nv.ligada()&&temDados()&&!await perguntar(`Trocar de conta?`,`Este celular tem as entregas de <strong>${esc(dono)}</strong>. Elas saem daqui e continuam guardadas na conta dela.`,'Trocar de conta')))return Nv.estado().pendente?erro(`Ainda tem entregas de ${dono} que não subiram. Entre com essa conta primeiro.`):0}
+  const bt=$('#l-ok');bt.disabled=true;espera(modo==='entrar'?'Entrando':modo==='criar'?'Criando a conta':'Trocando a senha');
+  let cod='';
+  try{
+    const k=await Nv.chave(u,s),era=velha()&&velha()===await Nv.resumo(u.toLowerCase()+':'+s);
+    try{
+      if(modo==='codigo')cod=await Nv.recuperar(u,$('#l-codigo').value,k);
+      else if(modo==='criar')cod=await Nv.criar(u,k);
+      else await Nv.entrar(u,k)}
+    catch(x){
+      const f=x.cod;if(!f)throw x;
+      if(modo==='entrar'&&f==='sem-conta'){
+        /* conta que só existia neste celular: sobe para a internet com o mesmo usuário e senha */
+        if(!era||ehPC)return erro(ehPC?'Essa conta ainda não existe. Se você já usa o app no celular, entre primeiro por lá.':velha()?'Usuário ou senha diferentes dos que você usa neste celular. Confira. Se não lembrar, toque em Criar conta: suas entregas continuam.':'Essa conta não existe. Confira o usuário ou toque em Criar conta.');
+        if(s.length<8)return telaLogin('criar','Sua conta agora fica na internet e precisa de uma senha com 8 letras ou números. Escolha uma nova aqui. Suas entregas continuam.');
+        cod=await Nv.criar(u,k)}
+      else if(modo==='entrar'&&f==='sem-internet'&&!ehPC&&(era||localStorage.getItem(LOGIN)==='2:'+await Nv.resumo(k))){localStorage.setItem(SESSAO,Date.now()+30*864e5);$('#login').classList.remove('on');desenhar();return aviso('Aberto sem internet. Seus dados sobem quando tiver sinal.')}
+      else return erro(FALA[f]||FALA.servidor)}
+    if((outro||ehPC)&&!gravando()){const c=S.cfg.key;S=carregar();if(!ehPC&&!outro)S.cfg.key=c;localStorage.setItem(CHAVE,JSON.stringify(S))}
+    await guardaTrava(k);localStorage.setItem(SESSAO,Date.now()+30*864e5);
+    espera(ehPC?'Buscando suas entregas':temDados()?'Guardando suas entregas na conta':'Buscando suas entregas');
+    const ok=await Nv.sincroniza({tudo:true});
+    $('#l-pass').value=$('#l-pass2').value=$('#l-codigo').value='';$('#login').classList.remove('on');
+    if(ehPC)iniciaPC();else{preencher();desenhar()}
+    if(!ok)aviso('Você entrou, mas os dados ainda não vieram. O app tenta de novo sozinho.');
+  }catch(x){console.warn(x);erro(FALA[x.cod]||FALA.servidor)}
+  finally{bt.disabled=false;espera();if(cod)mostraCodigo(cod)}};
+/* aparece uma vez só */
+function mostraCodigo(c,tit='Guarde este código'){
+  abrirFolha(`<h2>${tit}</h2><p>${tit==='Guarde este código'?'':'<strong>Guarde este código novo.</strong> '}Se você esquecer a senha, só ele abre sua conta. Ele não aparece de novo.</p><p class="codigo">${c}</p><div class="passos"><button class="bt faixa" data-f="copia">Copiar código</button><button class="bt" data-f="ok">Já guardei</button></div>`);
+  folha.querySelector('[data-f=ok]').onclick=()=>folha.close();
+  folha.querySelector('[data-f=copia]').onclick=async e=>{try{await navigator.clipboard.writeText(`Código do Minhas Entregas (${Nv.usuario()}): ${c}`);e.target.textContent='Copiado. Cole num lugar seu'}catch{aviso('Não deu para copiar. Anote ou tire um print.')}}}
+function folhaSenha(tit,txt,sim,faz,nova){
+  abrirFolha(`<h2>${tit}</h2><p>${txt}</p><form><input type="text" autocomplete="username" value="${esc(Nv.usuario())}" hidden><label class="campo"><span>${nova?'Senha de agora':'Sua senha'}</span><input type="password" id="s-1" autocomplete="current-password"></label>${nova?'<label class="campo"><span>Senha nova</span><input type="password" id="s-2" autocomplete="new-password"></label><label class="campo"><span>Repita a senha nova</span><input type="password" id="s-3" autocomplete="new-password"></label>':''}<p class="vermelho" id="s-erro" role="alert"></p><button class="bt ${sim==='Apagar tudo'?'perigo':'faixa'}">${sim}</button></form>`);
+  folha.querySelector('form').onsubmit=async e=>{e.preventDefault();const erro=t=>$('#s-erro').textContent=t,a=$('#s-1').value,b=$('#s-2')?.value;
+    if(!a)return erro('Preencha a senha.');if(nova){if(b.length<8)return erro('A senha nova precisa de 8 letras ou números, ou mais.');if(b!==$('#s-3').value)return erro('As duas senhas novas estão diferentes.')}
+    espera('Um instante');try{const u=Nv.usuario(),k=await Nv.chave(u,a),nk=nova?await Nv.chave(u,b):'';await faz(k,nk)}catch(x){if($('#s-erro'))erro(x.cod==='senha'?'Senha errada.':FALA[x.cod]||FALA.servidor)}finally{espera()}}}
+function telaConta(){const e=$('#conta');if(!e)return;const x=Nv.estado();
+  e.innerHTML=x.ligada?`<p><strong>${esc(x.u)}</strong><br><span class="apoio">${x.erro?(x.erro==='sem-internet'?'Sem internet agora. O que mudou sobe quando tiver sinal.':'Não deu para guardar agora. O app tenta de novo sozinho.'):x.pendente?'Tem coisa para guardar na internet.':x.em?`Tudo guardado na internet, ${hora(x.em)}.`:'Conferindo.'}</span></p>
+    <div class="dupla" style="margin:14px 0"><button type="button" class="bt" data-act="sincronizar">Guardar agora</button><button type="button" class="bt" data-act="sair">Sair</button></div>
+    <div class="links"><button type="button" class="link" data-act="trocar-senha">Trocar a senha</button><button type="button" class="link" data-act="codigo-novo">Código para recuperar a senha</button><button type="button" class="link vermelho" data-act="apagar-conta">Apagar a conta</button></div>`
+  :`<p class="apoio">Entre para usar a mesma conta no celular e no computador, e não perder nada se trocar de celular.</p><button type="button" class="bt azul" style="margin-top:14px" data-act="conta">Entrar na conta</button>`}
 
 /* ---------- delivery ---------- */
 const D=criarDelivery({S:()=>S,$,ic,esc,salvar,aviso,espera,folha,abrirFolha,perguntar,gps,porKm,comCidade,lugarNoMapa,Voz,pagina:()=>pagina,ir,ligarGravador:()=>ligarGravador(),apaga:()=>apaga(),painelNav:()=>painelNav(),mascara});
@@ -872,20 +938,30 @@ function aoVivo(){const r=S.run,g=r?.gps;if(!g)return'';
   return`<i class="on"></i><span><strong>${quilometros(g.km)} rodados</strong> em ${tempo((Date.now()-r.inicio)/1000)}${g.est>.1?`, sendo ${quilometros(g.est)} completados pelo mapa`:''}</span>`}
 function ligarGravador(){if(ehPC||!gravando())return;R.usarChave(S.cfg.key);
   G.gravar(gravando,at=>{const e=$('#ao-vivo');if(e)e.innerHTML=aoVivo();D.vivo();if(Date.now()-gravou>10000){gravou=Date.now();salvar()}},andou);acesa()}
-document.addEventListener('visibilitychange',()=>{if(!gravando())return;if(document.hidden)salvar();else{ligarGravador();G.agora().then(()=>{salvar();if((pagina==='rota'||pagina==='delivery')&&!document.querySelector('dialog[open]'))desenhar()})}});
-addEventListener('pagehide',()=>{if(gravando())salvar()});
+document.addEventListener('visibilitychange',()=>{if(ehPC||!gravando())return;if(document.hidden)salvar();else{ligarGravador();G.agora().then(()=>{salvar();if((pagina==='rota'||pagina==='delivery')&&!document.querySelector('dialog[open]'))desenhar()})}});
+addEventListener('pagehide',()=>{if(!ehPC&&gravando())salvar()});
 
 let pc=null;
 if(ehPC){
-  pc=criarPC({$,ic,esc,dias:todosJuntos,cor:n=>temNome(n)?cor(n,S.cfg.valores):'#56657a',abrir:async f=>{
-    let d;try{d=JSON.parse(await f.text());if(!Array.isArray(d.items)||!Array.isArray(d.days))throw 0}catch{return aviso('Esse arquivo não é uma cópia do app. O nome dele começa com “minhas-entregas”.')}
-    S=carregar(d);pc.marcaCopia(d.feita);salvar();aviso('Dados abertos.');iniciaPC()}});
+  pc=criarPC({$,ic,esc,dias:todosJuntos,cor:n=>temNome(n)?cor(n,S.cfg.valores):'#56657a',estado:Nv.estado,atualizar:()=>Nv.sincroniza()});
   pc.aoVerDia(d=>{diaAberto=d;sim={};ir('dia')});
   document.querySelector('[data-aba=dia]').addEventListener('click',()=>{const l=todosJuntos();if(l.length){diaAberto=l.some(x=>x.date===diaAberto)?diaAberto:l[0].date;ir('dia')}});
 }
-function iniciaPC(){if(pc.mostra()){telaGanhos();if(pc.qual()==='dia'){diaAberto=todosJuntos()[0].date;ir('dia')}}}
+function iniciaPC(manter){const y=scrollY;if(pc.mostra(manter)){telaGanhos();if(pc.qual()==='dia'){const l=todosJuntos();diaAberto=manter&&l.some(x=>x.date===diaAberto)?diaAberto:l[0].date;ir('dia')}if(manter)scrollTo(0,y)}}
 if(ehPC){history.replaceState(null,'');trancar();iniciaPC()}else{
 mascara(document);trancar();preencher();history.replaceState(null,'');ir('pacotes');if(S.run?.saiu||S.turno){ir(S.run?.saiu?'rota':'delivery');ligarGravador();G.agora()}}
+/* conta: o que muda aqui sobe, o que mudou em outro aparelho desce */
+Nv.ligar({S:()=>S,vazio:()=>carregar(),pc:ehPC,
+  livre:()=>!document.querySelector('dialog[open]')&&(esperaConta||!$('#espera').classList.contains('on')||$('#login').classList.contains('on'))&&!refazendo,
+  mudou(veio,parou){salvar();
+    if(parou){G.parar();apaga();aviso('Sua rota continuou no outro celular.')}
+    if($('#login').classList.contains('on'))return;
+    if(ehPC)return iniciaPC(true);
+    const mexendo=document.activeElement?.matches?.('input,textarea,select');
+    if(veio.includes('agora')&&gravando())ligarGravador();
+    if(pagina==='ajustes'){if(!mexendo)preencher()}else{preencher();if(!mexendo&&!ouvindo){if((pagina==='rota'||pagina==='delivery')&&parou)ir('pacotes');else{const y=scrollY;desenhar();scrollTo(0,y)}}}},
+  fim(){if(pagina==='ajustes')telaConta();pc?.quando()},
+  caiu(){if(ehPC)mostraLogin();else{localStorage.setItem(SESSAO,Math.max(+localStorage.getItem(SESSAO)||0,Date.now()+3*864e5));aviso('Entre na conta de novo para continuar guardando na internet.');telaConta();if(pagina==='pacotes')desenhar()}}});
 /* texto que veio de fora: Compartilhar do WhatsApp ou outro app abrindo ?corrida= */
 {const q=new URLSearchParams(location.search),t=q.get('corrida')||q.get('texto');if(t&&!ehPC){history.replaceState(history.state,'',location.pathname);
   const abre=()=>D.mensagem(t);$('#login').classList.contains('on')?new MutationObserver((_,o)=>{if(!$('#login').classList.contains('on')){o.disconnect();abre()}}).observe($('#login'),{attributes:true}):abre()}}

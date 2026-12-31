@@ -73,10 +73,10 @@
       <p class="apoio" id="pay-txt"></p>
     </section>
     </form>
-    <section class="grupo" style="margin-top:26px"><h2>Seus dados</h2>
-      <p class="apoio">Entregas e ganhos ficam guardados só neste aparelho. Mande uma cópia de vez em quando, para guardar ou para ver no computador.</p>
+    <section class="grupo" style="margin-top:26px"><h2>Sua conta</h2><div id="conta"></div></section>
+    <section class="grupo"><h2>Cópia em arquivo</h2>
+      <p class="apoio">Se quiser, guarde também um arquivo com tudo.</p>
       <div class="dupla" style="margin:14px 0"><button class="bt" data-act="backup">Mandar cópia</button><button class="bt" data-act="restaurar">Abrir cópia</button></div>
-      <button class="link" data-act="sair">Sair do app</button>
       <p class="apoio">Rotas: openrouteservice.org. Mapa: OpenFreeMap. CEP: ViaCEP. Casas: IBGE, Censo 2022. Dados: © OpenStreetMap.</p>
     </section>
   </div>
@@ -94,13 +94,15 @@
   <img class="logo" src="icons/192.png" alt="">
   <h1 id="l-tit">Minhas Entregas</h1><p id="l-sub"></p>
   <label class="campo"><span>Usuário</span><input id="l-user" autocomplete="username" autocapitalize="none"></label>
-  <label class="campo"><span>Senha</span><input id="l-pass" type="password" autocomplete="current-password"></label>
+  <label class="campo" id="l-cod"><span>Código de 16 letras e números</span><input id="l-codigo" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+  <label class="campo"><span id="l-senha">Senha</span><input id="l-pass" type="password" autocomplete="current-password"></label>
   <label class="campo" id="l-de-novo"><span>Repita a senha</span><input id="l-pass2" type="password" autocomplete="new-password"></label>
   <p class="erro" id="l-erro" role="alert"></p>
   <button class="bt faixa" id="l-ok">Entrar</button>
   <button type="button" class="link" id="l-esqueci">Esqueci a senha</button>
   <p id="l-ou">Ainda não tem conta?</p>
   <button type="button" class="bt" id="l-troca">Criar conta</button>
+  <button type="button" class="link" id="l-volta">Agora não</button>
 </form></div>
 
 <dialog id="folha"></dialog>

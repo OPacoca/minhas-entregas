@@ -2,17 +2,14 @@
 import{reais,virgula,porExtenso,dia,hora,tempo,quilometros,soma,partes,iso}from'./contas.js';
 import{medida,segDe}from'./financas.js';
 export const ehPC=matchMedia('(min-width:1000px) and (pointer:fine)').matches;
-const CEM='entregas.v1.copia';
-export function criarPC({$,ic,esc,dias,abrir,cor}){
+export function criarPC({$,ic,esc,dias,cor,estado,atualizar}){
   document.body.classList.add('pc');
   let aba='lista',per='mes',tipo='',busca='',ordem='quando',desce=true;
   const main=$('main');
-  main.insertAdjacentHTML('afterbegin',`<header id="pc-topo"><img src="icons/192.png" alt=""><div><h1>Minhas Entregas</h1><p id="pc-de"></p></div><nav role="group" aria-label="O que ver">${[['dia','Dia e rota'],['lista','Todas as entregas'],['bairros','Bairros']].map(([k,t])=>`<button data-aba="${k}">${t}</button>`).join('')}</nav><label class="bt faixa">${ic('baixar')}Abrir cópia do celular<input type="file" id="pc-arq" accept=".txt,.json,text/plain,application/json"></label><button id="pc-sair" data-act="sair">Sair</button></header>`);
+  main.insertAdjacentHTML('afterbegin',`<header id="pc-topo"><img src="icons/192.png" alt=""><div><h1>Minhas Entregas</h1><p id="pc-de"></p></div><nav role="group" aria-label="O que ver">${[['dia','Dia e rota'],['lista','Todas as entregas'],['bairros','Bairros']].map(([k,t])=>`<button data-aba="${k}">${t}</button>`).join('')}</nav><button class="bt faixa" id="pc-puxa">Atualizar</button><button id="pc-sair" data-act="sair">Sair</button></header>`);
   main.insertAdjacentHTML('beforeend','<section id="pc-lista"></section><section id="pc-vazio"></section>');
-  $('#pc-arq').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)abrir(f)};
-  addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('soltando')});
-  addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('soltando')});
-  addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('soltando');const f=e.dataTransfer.files[0];if(f)abrir(f)});
+  const quando=()=>{const x=estado();$('#pc-de').textContent=!x.ligada?'':(x.erro?'Sem contato com a internet agora.':x.em?`Atualizado às ${hora(x.em)}.`:'Buscando suas entregas.')+' Aqui é só para ver, nada muda no celular.'};
+  $('#pc-puxa').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Atualizando';await atualizar();b.disabled=false;b.textContent='Atualizar'};
   document.querySelectorAll('[data-aba]').forEach(b=>b.onclick=()=>{aba=b.dataset.aba;mostra()});
   /* uma linha por entrega ou corrida */
   function linhas(){const r=[];
@@ -45,11 +42,12 @@ export function criarPC({$,ic,esc,dias,abrir,cor}){
     $('#pc-lista').innerHTML=`<div class="pc-cab"><h2>Bairros</h2></div>${filtros()}<p class="apoio" style="margin-bottom:14px">Conta o bairro de cada entrega.</p>${l.length?`<table class="pc-bairros"><thead><tr><th>Bairro</th><th></th><th class="num">Entregas</th><th class="num">Total</th><th class="num">Média</th><th class="num">Por km</th></tr></thead><tbody>${l.map(b=>`<tr><td><strong>${esc(b.nome)}</strong></td><td class="trilha"><i style="width:${b.v/max*100}%"></i></td><td class="num">${b.n}</td><td class="num">${reais(b.v)}</td><td class="num">${b.pg?reais(b.v/b.pg):''}</td><td class="num">${b.km?reais(b.vk/b.km):''}</td></tr>`).join('')}</tbody></table>`:'<p class="apoio">Nada neste período.</p>'}`;ligaFiltros(telaBairros)}
   function ligaFiltros(de){const r=$('#pc-lista');r.querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{per=b.dataset.per;de()});r.querySelectorAll('[data-tipo]').forEach(b=>b.onclick=()=>{tipo=b.dataset.tipo;de()})}
   let verDia=()=>{};
-  function mostra(){const tem=dias().length>0;document.body.classList.toggle('pc-sem',!tem);document.body.dataset.aba=aba;
-    const c=+localStorage.getItem(CEM);$('#pc-de').textContent=tem?`${c?`Cópia do celular de ${new Date(c).toLocaleDateString('pt-BR',{day:'numeric',month:'long'})} às ${hora(c)}. `:''}Aqui é só para ver, nada muda no celular.`:'';
+  function mostra(manter){const tem=dias().length>0;document.body.classList.toggle('pc-sem',!tem);document.body.dataset.aba=aba;
+    quando();
     document.querySelectorAll('[data-aba]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.aba===aba));
-    if(!tem)$('#pc-vazio').innerHTML=`<h2>Traga os dados do celular</h2><ol><li>No celular, abra o app e vá em <strong>Ajustes</strong>, no fim da tela.</li><li>Toque em <strong>Mandar cópia</strong> e mande o arquivo para você: Google Drive, e-mail ou o que preferir.</li><li>Baixe o arquivo aqui no computador e <strong>solte em cima desta página</strong>, ou clique em Abrir cópia do celular.</li></ol>`;
+    if(!tem)$('#pc-vazio').innerHTML=`<h2>${estado().em?'Nenhuma entrega nesta conta ainda':'Buscando suas entregas'}</h2><p>Entre no app do celular com este mesmo usuário e senha. O que você registrar lá aparece aqui sozinho.</p>`;
+    else if(manter&&document.activeElement?.id==='pc-q')tabela();
     else if(aba==='lista')telaLista();else if(aba==='bairros')telaBairros();
     return tem}
-  return{mostra,aoVerDia:f=>verDia=f,abaDia(){aba='dia';mostra()},qual:()=>aba,marcaCopia:t=>localStorage.setItem(CEM,t||Date.now())};
+  return{mostra,aoVerDia:f=>verDia=f,abaDia(){aba='dia';mostra()},qual:()=>aba,quando};
 }

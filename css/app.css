@@ -191,7 +191,7 @@ dialog .passos{margin:0}
 
 #toast{position:fixed;z-index:70;left:18px;right:18px;top:calc(14px + env(safe-area-inset-top,0px));bottom:auto;width:auto;height:auto;border:0;pointer-events:none;max-width:524px;margin:0 auto;background:var(--asfalto);color:#fff;border-radius:10px;padding:14px 16px;font-weight:600;box-shadow:0 6px 20px #0f182666;opacity:0;visibility:hidden;transition:opacity .15s}
 #toast.on{opacity:1;visibility:visible}
-#espera{position:fixed;inset:0;z-index:50;background:#e8edf3f2;display:none;place-content:center;justify-items:center;text-align:center;padding:30px;gap:18px;font-weight:700;font-size:19px}
+#espera{position:fixed;inset:0;z-index:70;background:#e8edf3f2;display:none;place-content:center;justify-items:center;text-align:center;padding:30px;gap:18px;font-weight:700;font-size:19px}
 #espera.on{display:grid}
 #espera i{width:150px;height:8px;background:repeating-linear-gradient(90deg,var(--faixa) 0 28px,var(--asfalto) 28px 50px);animation:anda .7s linear infinite;border-radius:2px}
 @keyframes anda{to{background-position:-50px 0}}
@@ -448,7 +448,6 @@ body.pc{overflow:hidden}
 .pc.pc-sem .pg,.pc.pc-sem #pc-topo nav{display:none!important}.pc.pc-sem #pc-topo .bt{margin-left:auto}
 .pc.pc-sem #pc-vazio{display:block;grid-column:1/-1;margin:9vh auto 0;max-width:640px;padding:34px 40px;border:3px dashed #9fb0c6;border-radius:18px;font-size:19px;line-height:1.5;height:max-content}
 #pc-vazio h2{font-size:28px;margin-bottom:14px}#pc-vazio li{margin-bottom:12px}
-body.soltando::after{content:"Solte o arquivo aqui";position:fixed;inset:14px;z-index:90;display:grid;place-items:center;border:5px dashed var(--placa);border-radius:20px;background:#e8edf3e6;font-size:34px;font-weight:800;color:var(--placa)}
 /* nada de editar no computador */
 .pc :is([data-act^=faltou],[data-act^=apagar],[data-act=recebi],[data-act=desfaz]),.pc #pg-dia .recado{display:none!important}
 .pc :is([data-act=editar-parada],[data-act=valor-corrida]){pointer-events:none}
@@ -471,3 +470,9 @@ body.soltando::after{content:"Solte o arquivo aqui";position:fixed;inset:14px;z-
 #l-troca{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}#l-ou[hidden]+#l-troca{margin-top:14px}
 #login #l-esqueci{display:block;margin:4px auto 0;text-align:center}
 #pc-sair{border:0;background:none;color:#fff;font-weight:700;padding:12px 6px 9px}.pc.pc-sem #pc-sair{margin-left:0}
+
+/* conta na internet */
+#login #l-volta{display:block;margin:8px auto 0;text-align:center}#login [hidden]{display:none!important}
+.codigo{font-size:24px;font-weight:800;letter-spacing:.04em;text-align:center;background:#eef2fb;border-radius:10px;padding:16px 6px;margin:14px 0;user-select:all;white-space:nowrap}
+.links{display:grid;gap:0}
+#pc-puxa{min-width:130px}
