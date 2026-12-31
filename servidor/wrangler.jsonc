@@ -1,0 +1,10 @@
+{
+  "name": "minhas-entregas",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "minhas-entregas" }],
+  "vars": { "ORIGENS": "https://opacoca.github.io", "MAX_CONTAS": "20" }
+}
