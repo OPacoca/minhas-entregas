@@ -58,13 +58,13 @@ public class Botao extends Service {
       /* o Android encerra a leitura quando a tela é bloqueada: o botão fica cinza e pede de novo no toque */
       @Override public void onStop() { Log.i(CANAL, "projecao parou"); if (proj == esta) { proj = null; soltaTela(); pinta(); } }
     }, h);
-    if (!vivo) { vivo = true; monta(); }
+    if (!vivo) { vivo = true; monta(); /* abre o leitor já, para o primeiro toque ser rápido */ rec.process(InputImage.fromBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888), 0)); }
     pinta();
     return START_NOT_STICKY;
   }
 
   private int dp(float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics())); }
-  private void pinta() { if (bola == null) return; GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(proj == null ? 0xFF6B7683 : 0xFFFFC400); g.setStroke(dp(3), 0xFFFFFFFF); bola.setBackground(g); bola.setText(proj == null ? "ligar" : "ler"); }
+  private void pinta() { if (bola == null) return; GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(proj == null ? 0xFF6B7683 : 0xFFFFC400); g.setStroke(dp(3), 0xFFFFFFFF); bola.setBackground(g); bola.setText(proj == null ? "ligar" : ocupado ? "…" : "ler"); }
 
   @SuppressLint("ClickableViewAccessibility")
   private void monta() {
@@ -115,7 +115,7 @@ public class Botao extends Service {
     if (proj == null) { startActivity(new Intent(this, Tela.class).putExtra("ligar", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
     if (!pronta) { mostra("O botão ainda está abrindo. Toque de novo em alguns segundos.", "nao"); return; }
     ocupado = true; vibra(30);
-    h.postDelayed(() -> ocupado = false, 15000);
+    h.postDelayed(() -> { ocupado = false; pinta(); }, 15000);
     /* some por um instante para não sair na foto */
     bola.setVisibility(View.INVISIBLE); some.run();
     h.postDelayed(this::fotografa, 90);
@@ -142,7 +142,7 @@ public class Botao extends Service {
         finally { im.close(); }
         /* entre um toque e outro a tela não é lida, e a bateria agradece */
         if (tela != null) tela.setSurface(null);
-        bola.setVisibility(View.VISIBLE); le(b);
+        bola.setVisibility(View.VISIBLE); pinta(); le(b);
       }, h);
       if (tela == null) tela = proj.createVirtualDisplay("corrida", lw, lh, m.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, este.getSurface(), null, h);
       else tela.setSurface(este.getSurface());
@@ -168,6 +168,7 @@ public class Botao extends Service {
   private void mostra(String t, String tipo) {
     Log.i(CANAL, "aviso " + tipo);
     if (faixa == null) return;
+    pinta();
     boolean ok = "ok".equals(tipo);
     faixa.setText(t); faixa.setBackgroundColor(ok ? 0xF20B7A4B : 0xF21A2230); faixa.setVisibility(View.VISIBLE); h.removeCallbacks(some); h.postDelayed(some, ok ? 6000 : 4000);
     try { ToneGenerator g = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90); g.startTone(ok ? ToneGenerator.TONE_PROP_BEEP : ToneGenerator.TONE_PROP_NACK, 180); h.postDelayed(g::release, 600); } catch (RuntimeException e) { Log.w(CANAL, e); }
