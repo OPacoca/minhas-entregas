@@ -1,7 +1,7 @@
-import{reais,virgula,numero,iso,dia,porExtenso,tempo,hora,quilometros,soma,periodo,faixa,partes,codifica,decodifica,gasto,separaComplemento,soComplemento,base,porNumero,encaixar,etiqueta}from'./contas.js';
+import{reais,virgula,numero,iso,dia,porExtenso,tempo,hora,quilometros,soma,periodo,faixa,partes,codifica,decodifica,gasto,separaComplemento,soComplemento,base,porNumero,encaixar,etiqueta,medias}from'./contas.js';
 import*as R from'./rotas.js';
 import{mostrar,enquadrar,seguir,trocaModo,aoMudarModo,modoAtual}from'./mapa.js';
-import{proxima,naLinha,rumoDaLinha,rumoEntre,metros}from'./navega.js';
+import{proxima,medir,projeta,rumoEm,rumoEntre,giro,metros}from'./navega.js';
 import*as G from'./gravador.js';
 import{escolherLugar,cepDe}from'./busca.js';
 import{localizar}from'./lugares.js';
@@ -386,13 +386,13 @@ function telaRota(){
     <div class="fixo"><div class="agir"><a class="bt faixa" target="_blank" rel="noopener" href="${gm(encodeURIComponent(atual.fixo?atual.at[1]+','+atual.at[0]:comCidade(atual.addr)))}">${ic('navegar')}Maps</a><button class="bt verdao" id="bt-entreguei" data-act="entreguei" data-id="${atual.id}">${ic('ok')}<span>${textoEntreguei(casa)}</span></button></div></div>
     <p class="gravando" id="ao-vivo">${aoVivo()}</p>
     ${r.semMapa?'':`<p style="margin-bottom:18px"><strong>Faltam ${tempo(x.seg)} e ${quilometros(x.kmFalta)}.</strong> Termina às ${hora(Date.now()+x.seg*1000)}.</p>`}
-    ${perdidos}<h2>Todas as paradas</h2>${lista}<button class="link" data-act="numerar">Ver números dos pacotes</button><br><button class="link" data-act="encerrar">Encerrar o dia agora</button><br><button class="link vermelho" data-act="excluir-rota">Excluir esta rota</button>`;
+    ${medRota(x)}${perdidos}<h2>Todas as paradas</h2>${lista}<button class="link" data-act="numerar">Ver números dos pacotes</button><br><button class="link" data-act="encerrar">Encerrar o dia agora</button><br><button class="link vermelho" data-act="excluir-rota">Excluir esta rota</button>`;
   }else{
     const f=S.items.length-feitos,l=x.feito-x.custo-x.dep;
     el.innerHTML=`<h1 style="margin-bottom:6px">Rota terminada</h1><p class="apoio" style="margin-bottom:18px">${feitos} ${feitos===1?'entregue':'entregues'}${f?`, ${f} para tentar de novo`:''}</p>${levou(r)}
     ${r.gps?`<p class="gravando" id="ao-vivo">${aoVivo()}</p><p class="apoio" style="margin-bottom:16px">O GPS grava até você encerrar. Se for contar a volta, encerre quando chegar em casa.</p>`:''}
     ${r.semMapa?'<div class="recado">Rota sem a chave do mapa: o combustível não foi descontado.</div>':''}<dl class="conta"><div><dt>Ganho</dt><dd>${reais(x.feito)}</dd></div><div><dt>Combustível da rota</dt><dd>− ${reais(x.custo)}</dd></div>${x.dep?`<div><dt>Depósito, ida e volta (${quilometros(r.depKm)})</dt><dd>− ${reais(x.dep)}</dd></div>`:''}<div class="total"><dt>Limpo</dt><dd class="${l<0?'vermelho':'verde'}">${reais(l)}</dd></div></dl>
-    <button class="bt faixa" data-act="encerrar">Encerrar o dia</button><h2 style="margin-top:26px">Paradas</h2>${lista}<button class="link vermelho" data-act="excluir-rota">Excluir esta rota</button>`;
+    ${medRota(x)}<button class="bt faixa" data-act="encerrar">Encerrar o dia</button><h2 style="margin-top:26px">Paradas</h2>${lista}<button class="link vermelho" data-act="excluir-rota">Excluir esta rota</button>`;
   }
   $('#pg-rota').prepend($('#mapa'));$('#curva').hidden=$('#modo-mapa').hidden=true;
   if(!r.semMapa&&Object.keys(r.trechos).length){
@@ -406,6 +406,9 @@ function telaRota(){
     painelNav()
   }
 }
+/* médias da rota aberta, até a última baixa */
+function medRota(x){const r=S.run,f=S.items.filter(i=>i.st==='done'),u=Math.max(0,...f.map(i=>i.em||0));if(!f.length||!r.inicio)return'';
+  const ja=x.ja,g=soma(f,i=>i.val);return medias({ganho:g,limpo:g-ja.custo,km:ja.km,seg:(u-r.inicio)/1000,n:f.length},'entrega',x.dep?'Sem contar a ida ao depósito.':'')}
 /* quanto tempo levou: do iniciar até a última baixa */
 function levou(r){const u=Math.max(0,...S.items.filter(i=>i.st!=='pend').map(i=>i.em||0)),s=(u-r.inicio)/1000;return r.inicio&&s>30?`<p style="margin-bottom:16px;font-size:18px"><strong>A rota levou ${tempo(s)}</strong>, das ${hora(r.inicio)} às ${hora(u)}.${r.prevSeg?` A previsão era ${tempo(r.prevSeg)}.`:''}</p>`:''}
 /* o dia como fica guardado: valores, paradas com horário e a rota com os preços daquele dia */
@@ -448,6 +451,7 @@ function telaDia(soConta){
   <dl class="conta">${divisao(d.list)}<div><dt>Ganho</dt><dd>${reais(d.earned)}</dd></div>
     ${temRota?`<div><dt>Entregas${veh?` de ${veh}`:''}, ${quilometros(km)}</dt><dd>− ${reais(real.rota)}</dd></div>${dep?`<div><dt>Depósito, ida e volta${pick?` de ${pick}`:''}, ${quilometros(dep)}</dt><dd>− ${reais(real.busca)}</dd></div>`:''}`:`<div><dt>Combustível</dt><dd>− ${reais(gas)}</dd></div>`}
     <div class="total"><dt>Limpo</dt><dd class="${limpo<0?'vermelho':'verde'}">${reais(limpo)}</dd></div></dl>
+  ${medias({ganho:d.earned,limpo:d.earned-real.rota,km,seg,n:d.n},'entrega',dep?'Sem contar a ida ao depósito.':'')}
   ${rotas.some(r=>r.plano!=null)?`<p class="compara">Você rodou <strong>${quilometros(km)}</strong> nas entregas. O calculado era ${quilometros(soma(rotas,r=>r.plano??r.km))}.${soma(rotas,r=>r.est||0)>.1?` <span class="apoio">${quilometros(soma(rotas,r=>r.est||0))} foram completados pelo mapa, com o app fechado ou em segundo plano.</span>`:''}</p>`:''}
   ${temRota?`<section class="ese"><h2>E se fosse diferente?</h2>
     <p class="apoio">Entregar de</p>${troca('sim-veh',sim.veh||veh)}${dep?`<p class="apoio">Buscar no depósito de</p>${troca('sim-pick',sim.pick||pick)}`:''}
@@ -476,6 +480,8 @@ function telaGanhos(){
   const comRota=doMes.filter(d=>d.rotas?.length),kmV=v=>soma(comRota,d=>soma(d.rotas.filter(r=>r.veh===v),r=>r.km)),usa=kmV('moto')>=kmV('carro')?'moto':'carro',outro=usa==='moto'?'carro':'moto';
   const dM=comRota.length?soma(comRota,d=>gasto(d,outro).rota-gasto(d).rota):0;
   const seMes=Math.abs(dM)>=.01?`<p class="compara">Se tivesse entregado sempre de ${outro}, sobrariam <strong class="${dM>0?'vermelho':'verde'}">${reais(Math.abs(dM))} a ${dM>0?'menos':'mais'}</strong> neste mês.</p>`:'';
+  /* só os dias com caminho e horário guardados entram nas médias */
+  const cm=comRota.filter(d=>d.rotas.every(r=>r.inicio&&r.fim>r.inicio)),gMed=soma(cm,d=>d.earned),medMes=medias({ganho:gMed,limpo:gMed-soma(cm,d=>gasto(d).rota),km:soma(cm,d=>soma(d.rotas,r=>r.km)),seg:soma(cm,d=>soma(d.rotas,r=>(r.fim-r.inicio)/1000)),n:soma(cm,d=>d.n)},'entrega','Só os pacotes, sem a ida ao depósito.');
   const sem=[...Array(7)].map((_,k)=>{const x=new Date();x.setDate(x.getDate()-6+k);const s=iso(x),d=dias.find(q=>q.date===s);return{s,v:d?d.earned:0,l:x.toLocaleDateString('pt-BR',{weekday:'short'}).slice(0,3)}}),max=Math.max(...sem.map(d=>d.v),1);
   $('#pg-ganhos').innerHTML=`<div class="topo"><h1>Ganhos</h1></div>
   ${prox?`<section class="holerite"><div class="quando"><span>Pagamento de ${porExtenso(prox.paga)}</span><span class="${prox.paga<hoje?'vermelho':''}">${quando(prox)}</span></div>
@@ -484,7 +490,7 @@ function telaGanhos(){
     ${receber(prox)?`<button class="bt verdao" data-act="recebi" data-p="${prox.de}">${ic('ok')}Já recebi</button>`:''}</section>`:''}
   ${resto.map(p=>`<div class="lote"><div><p class="d">Pagamento de ${porExtenso(p.paga)}</p><p class="apoio">${p.n} ${p.n===1?'entrega':'entregas'} de ${faixa(p)}</p></div><div class="v">${reais(p.v)}${receber(p)?`<br><button class="link" data-act="recebi" data-p="${p.de}">Já recebi</button>`:''}</div></div>`).join('')}
   <div class="sec"><h2>Este mês</h2></div>
-  <dl class="conta"><div><dt>Ganho</dt><dd>${reais(gM)}</dd></div><div><dt>Combustível</dt><dd>− ${reais(cM)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${gM-cM<0?'vermelho':'verde'}">${reais(gM-cM)}</dd></div></dl>${seMes}
+  <dl class="conta"><div><dt>Ganho</dt><dd>${reais(gM)}</dd></div><div><dt>Combustível</dt><dd>− ${reais(cM)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${gM-cM<0?'vermelho':'verde'}">${reais(gM-cM)}</dd></div></dl>${seMes}${medMes}
   ${(x=>x?`<button class="lote" data-act="ver-delivery"><span><strong>Delivery neste mês</strong><br><span class="apoio">${x.n} ${x.n===1?'corrida':'corridas'}, limpo ${reais(x.limpo)}. Fora da conta de cima.</span></span><span class="v">${reais(x.ganho)}${ic('seta')}</span></button>`:'')(D.resumoMes(mes))}
   ${dias.length?`<div class="sec"><h2>Últimos 7 dias</h2></div><div class="semana">${sem.map(d=>`<div>${d.v?`<b>${Math.round(d.v)}</b>`:''}<i class="${d.v?'':'zero'}" style="height:${d.v/max*70}%"></i>${d.s===hoje?'hoje':d.l}</div>`).join('')}</div><p class="apoio">Ganho em reais, antes do combustível.</p>
   <div class="sec"><h2>Dia a dia</h2></div>${dias.slice(0,mostraDias).map(d=>`<button class="lote" data-act="dia" data-d="${d.date}"><span><strong>${porExtenso(d.date)}</strong><br><span class="apoio">${d.n} ${d.n===1?'entrega':'entregas'}${(t=>t>60?` em ${tempo(t)}`:'')(soma(d.rotas||[],r=>r.inicio&&r.fim?Math.max(0,r.fim-r.inicio)/1000:0))}, limpo ${reais(d.earned-(d.gas||0))}</span></span><span class="v">${reais(d.earned)}${ic('seta')}</span></button>`).join('')}${dias.length>mostraDias?'<button class="link" data-act="mais-dias">Mostrar mais dias</button>':''}`:'<p class="apoio">Quando você encerrar o primeiro dia, o histórico aparece aqui.</p>'}
@@ -647,31 +653,42 @@ let ultPos=null,foraDesde=0,refez=0,refazendo=false,curva='';
 /* quem está sendo guiado: a rota de pacotes ou o Delivery */
 const guia=()=>{if(S.run?.saiu){const a=pendentes()[0],r=S.run;return a?{id:a.id,at:a.at,t:r.trechos[a.id],por:t=>r.trechos[a.id]=t,pg:'rota',desenha:telaRota}:null}return D.guia()};
 const gravando=()=>S.run?.saiu?S.run.gps:S.turno?.gps||null;
+/* linha medida de cada caminho, e quantos metros dela já andei */
+const medidas=new WeakMap(),linhaDe=t=>{if(!t?.pts||t.pts.length<2)return null;let m=medidas.get(t);if(!m){m={L:medir(t.pts),s:null};medidas.set(t,m)}return m};
+let ultFix=null,contra=0;
 function andou(p){
   if(p.prec>60)return;
-  const a=guia(),t=a?.t;let rumo=p.vel>1.5&&p.rumo!==null&&!isNaN(p.rumo)?p.rumo:null;
+  const a=guia(),t=a?.t,m=linhaDe(t);let vel=p.vel;
+  if((vel==null||isNaN(vel))&&ultFix){const dt=(p.t-ultFix.t)/1000;vel=dt>.3?Math.min(35,R.reta(ultFix.at,p.at)*1000/dt):ultFix.vel}
+  vel=vel||0;let rumo=vel>1.2&&p.rumo!=null&&!isNaN(p.rumo)?p.rumo:null;
   if(rumo===null&&ultPos&&R.reta(ultPos,p.at)>.008)rumo=rumoEntre(ultPos,p.at);
-  if(t?.pts?.length>1){const n=naLinha(t.pts,p.at),r=n.longe<30?rumoDaLinha(t.pts,n):null;
-    /* na linha, segue o lado da rua; se a pessoa vai ao contrário, vale o GPS */
-    if(r!==null&&(rumo===null||Math.abs(((r-rumo+540)%360)-180)<70))rumo=r;
-    if(n.longe>70)desviou(a,p);else foraDesde=0}
   if(!ultPos||R.reta(ultPos,p.at)>.008)ultPos=p.at;
+  ultFix={at:p.at,t:p.t,vel};
+  let linha=null,s=null,curva=null;
+  if(m){const j=projeta(m.L,p.at,m.s),folga=Math.max(25,Math.min(45,p.prec*1.3));
+    if(j.longe<=folga){
+      linha=m.L;s=m.s=j.s;
+      /* na linha, mas andando ao contrário */
+      if(vel>3&&rumo!==null&&Math.abs(giro(rumoEm(m.L,s),rumo))>130)contra++;else contra=0;
+      if(contra>=4){linha=null;desviou(a,p,true)}else foraDesde=0;
+      curva=proxima(m.L,t.curvas,s,'').m;
+    }else desviou(a,p)}
   if(pagina!==a?.pg)return;
-  seguir({...p,rumo});painelNav(p.at)}
-/* saiu do caminho: refaz só o pedaço até a próxima entrega */
-async function desviou(a,p){
+  seguir({at:p.at,rumo,vel,t:p.t,linha,s,curva});painelNav(p.at)}
+/* saiu do caminho: em poucos segundos refaz o pedaço até a próxima parada, a partir de onde está */
+async function desviou(a,p,ja){
   if(!foraDesde)foraDesde=Date.now();
-  if(refazendo||Date.now()-foraDesde<6000||Date.now()-refez<20000||!S.cfg.key||document.hidden)return;
+  if(refazendo||(!ja&&Date.now()-foraDesde<2500)||Date.now()-refez<8000||!S.cfg.key||document.hidden)return;
   refazendo=true;refez=Date.now();
-  try{const c=await R.caminho([p.at,a.at]);if(!c.aprox&&guia()?.id===a.id){a.por(c.trechos[0]);foraDesde=0;salvar();if(pagina===a.pg&&!folha.open){const y=scrollY;a.desenha();scrollTo(0,y)}}}catch(e){console.warn(e)}
+  try{const c=await R.caminho([p.at,a.at]);if(!c.aprox&&guia()?.id===a.id){a.por(c.trechos[0]);foraDesde=contra=0;salvar();if(pagina===a.pg&&!folha.open){const y=scrollY;a.desenha();scrollTo(0,y)}}}catch(e){console.warn(e)}
   refazendo=false}
 /* faixa com a próxima curva, em cima do mapa */
 function painelNav(at){
-  const e=$('#curva'),b=$('#modo-mapa'),a=guia(),t=a?.t;at=at||ultPos||gravando()?.ult?.at||S.run?.ini;
-  b.hidden=!t||pagina!==a.pg;
-  if(!t||!at||pagina!==a.pg||t.pts.length<2){e.hidden=true;return}
-  const q=proxima(t.pts,t.curvas,at);
-  const h=q.n.longe>70?'<div><strong>Fora do caminho</strong><span>Procurando outra rota</span></div>':`<svg class="ic ${q.lado}" aria-hidden="true"><use href="#i-${q.lado==='fim'?'pino':q.lado}"/></svg><b>${metros(q.m)}</b><div><strong>${q.txt}</strong>${q.rua?`<span>${esc(q.rua)}</span>`:''}</div>`;
+  const e=$('#curva'),b=$('#modo-mapa'),a=guia(),m=linhaDe(a?.t);at=at||ultPos||gravando()?.ult?.at||S.run?.ini;
+  b.hidden=!m||pagina!==a.pg;
+  if(!m||!at||pagina!==a.pg){e.hidden=true;return}
+  const j=projeta(m.L,at,m.s),q=proxima(m.L,a.t.curvas,j.s,a.chega||'Entrega à frente');
+  const h=j.longe>45||contra>=4?'<div><strong>Fora do caminho</strong><span>Recalculando</span></div>':`<svg class="ic ${q.lado}" aria-hidden="true"><use href="#i-${q.lado==='fim'?'pino':q.lado}"/></svg><b>${metros(q.m)}</b><div><strong>${q.txt}</strong>${q.rua?`<span>${esc(q.rua)}</span>`:''}</div>`;
   if(h!==curva){e.innerHTML=h;curva=h}
   e.hidden=false}
 aoMudarModo(m=>{const b=$('#modo-mapa');b.innerHTML=m==='perto'?ic('rota')+'<span>Ver caminho</span>':ic('mira')+'<span>Seguir</span>'});
@@ -691,6 +708,9 @@ document.addEventListener('visibilitychange',()=>{if(!gravando())return;if(docum
 addEventListener('pagehide',()=>{if(gravando())salvar()});
 
 mascara(document);trancar();preencher();history.replaceState(null,'');ir('pacotes');if(S.run?.saiu||S.turno){ir(S.run?.saiu?'rota':'delivery');ligarGravador();G.agora()}
+/* texto que veio de fora: Compartilhar do WhatsApp ou outro app abrindo ?corrida= */
+{const q=new URLSearchParams(location.search),t=q.get('corrida')||q.get('texto');if(t){history.replaceState(history.state,'',location.pathname);
+  const abre=()=>D.mensagem(t);$('#login').classList.contains('on')?new MutationObserver((_,o)=>{if(!$('#login').classList.contains('on')){o.disconnect();abre()}}).observe($('#login'),{attributes:true}):abre()}}
 navigator.storage?.persist?.();
 setTimeout(()=>ruasDe(S.cfg.city),1500); /* deixa a lista de ruas pronta */
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

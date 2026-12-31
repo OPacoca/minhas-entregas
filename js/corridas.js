@@ -20,7 +20,7 @@ export function entender(t){
   else if(/\bgrupo\b/i.test(t)){cat='grupo';t=t.replace(/(?:\s(?:d[oa]|no|pel[oa]))?\s+grupo\b/gi,' ')}
   const V=[new RegExp(`(?:\\s(?:valor|por|deu|paga|vale)(?:\\s+de)?)?\\s+R\\$\\s*(\\d+(?:[.,]\\d{1,2})?)(?:\\s+reais)?(?:\\s+e\\s+${CENT}\\s+centavos)?`,'i'),
     new RegExp(`(?:\\s(?:valor|por|deu|paga|vale)(?:\\s+de)?)?\\s+${NUM}\\s*(?:reais|real|contos?|pila)(?:\\s+e\\s+${CENT}(?:\\s+centavos)?)?${F}`,'i'),
-    new RegExp(`\\s(?:valor|deu|paga)(?:\\s+de)?\\s+${NUM}(?:\\s+e\\s+${CENT})?${F}`,'i')];
+    new RegExp(`[\\s,](?:valor|deu|paga)(?:\\s+de)?\\s+${NUM}(?:\\s+e\\s+${CENT})?${F}`,'i')];
   for(const re of V){const m=t.match(re);if(m){val=conta(m[1],m[2]);t=t.replace(m[0],' ');if(/\s+e\s+meio\b/i.test(t.slice(m.index,m.index+9))){val+=.5;t=t.replace(/\s+e\s+meio\b/i,' ')}break}}
   t=t.trim();let ret='',ent='';
   const r=t.match(RETIRA);
@@ -32,6 +32,24 @@ export function entender(t){
   return{cat,val,ret:limpo(ret),ent:limpo(ent)};
 }
 function dePara(t){const m=t.match(/^(.+?)\s+(?:para|pra|pro|pros|pras|até)\s+(?:(?:o|a|os|as)\s+)?(.+)$/i);return m?[m[1],m[2]]:[t,'']}
+
+/* ---------- mensagem do grupo ----------
+   Recebe o texto como veio do WhatsApp e os comércios guardados. Se o nome de um comércio aparece (no texto ou em quem mandou), ele é a retirada. */
+const chao=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const SOBRA=/(?:^|[\s,.:;!?-])(?:bo[am]\s+(?:dia|tarde|noite)|algu[eé]m|motoboys?|motoca|moto|dispon[ií]vel|livre|urgente|r[aá]pido|agora|por\s+favor|pfv?r?|preciso|tem|tenho|quem|pode|pega|corrida|entregas?|entregar|levar|retirada|retirar|buscar|aqui|obrigad[oa]|pessoal|galera|para|pra|pro|na|no|de|do|da)(?=[\s,.:;!?-]|$)/gi;
+export function lerMensagem(t,comercios=[]){
+  let quem='';t=t.replace(/^\[\d{1,2}:\d{2}(?::\d{2})?,?\s+(\d{1,2}\/[\d/]+)\]/gm,'[$1 00:00]').replace(/\bvalor\s*:\s*/gi,'valor ').replace(/^\[?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s+\d{1,2}:\d{2}(?::\d{2})?\]?\s*(?:-\s*)?([^:\n]{2,40}):\s*/gm,(m,q)=>{quem=quem||q.trim();return''}).trim();
+  const x=entender(t.replace(/\s*\n+\s*/g,', ')),tem=(a,n)=>(' '+chao(a)+' ').includes(' '+chao(n)+' ');
+  const lojas=[...comercios].filter(c=>chao(c.nome)).sort((a,b)=>b.nome.length-a.nome.length);
+  const loja=lojas.find(c=>tem(x.ret,c.nome))||lojas.find(c=>tem(t,c.nome)&&(!tem(x.ent,c.nome)||!x.ret.replace(SOBRA,' ').replace(SOBRA,' ').trim()))||lojas.find(c=>quem&&(tem(quem,c.nome)||tem(c.nome,quem)));
+  if(!loja)return{...x,cat:'grupo'};
+  let ent=x.ent;
+  if(!ent||tem(ent,loja.nome)){
+    /* tira o nome do comércio, valor e palavras de conversa; o que sobra é o destino */
+    const pal=chao(loja.nome).split(' ');let w=(x.ent||x.ret||t).split(/\s+/),k=w.findIndex((_,i)=>chao(w.slice(i,i+pal.length).join(' '))===pal.join(' '));if(k>=0)w.splice(k,pal.length);
+    ent=w.join(' ');const nu=ent.replace(SOBRA,' ').replace(/^[\s,.:;!?-]+|[\s,.:;!?-]+$/g,'').replace(/\s+/g,' ');ent=limpo(nu)}
+  ent=limpo(ent.replace(/^[re]\s*:\s*/i,'').replace(/[\s,.!-]+(?:urgente|r[aá]pido|agora|por\s+favor|pfv?r?|obrigad[oa])[\s,.!]*$/i,''));
+  return{cat:'grupo',val:x.val,ret:loja.nome,ent}}
 
 /* ---------- tabela do grupo: um valor por bairro, {b:'Jardim Brasil', v:8}. A corrida paga o maior entre retirada e entrega ---------- */
 /* "São Dimas", "Sao Dimas" e "Jardim São Dimas" são o mesmo bairro; Silvestre II também vale por Silvestre */

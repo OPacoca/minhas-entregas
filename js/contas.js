@@ -85,3 +85,8 @@ export function encaixar(fila,novos,dist){
   }
   return l;
 }
+
+/* quadro de médias: ganho por km e por hora, km e tempo por entrega */
+export function medias({ganho,limpo,km,seg,n},nome='entrega',nota=''){
+  if(!n||!(km>.5||seg>60))return'';const h=seg/3600,c=(v,t)=>`<div><b>${v}</b><span>${t}</span></div>`;
+  return`<section class="medias"><h2>Médias</h2><div class="placar-dl">${km>.5?c(reais(ganho/km),'por km'):''}${seg>60?c(reais(ganho/h),'por hora'):''}${km>.5?c(quilometros(km/n),`por ${nome}`):''}${seg>60?c(tempo(seg/n),`por ${nome}`):''}</div><p class="apoio">Ganho antes do combustível.${km>.5&&seg>60?` Limpo: ${reais(limpo/km)} por km e ${reais(limpo/h)} por hora.`:''}${nota?' '+nota:''}</p></section>`}

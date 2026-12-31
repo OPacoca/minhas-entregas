@@ -367,3 +367,16 @@ dialog .passos .apoio{margin:-4px 0 10px}
 .preco .redondo{width:40px;color:var(--apoio)}
 dialog.ouve{background:var(--asfalto);color:#fff}dialog.ouve p{font-size:20px;min-height:84px;line-height:1.35}dialog.ouve .apoio{color:#b8c4d4}
 .campo.pergunta{background:#fff3cc;border-left:5px solid var(--faixa);border-radius:6px;padding:12px 12px 10px}
+
+/* iFood por pino, médias e comércios */
+.pinando{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#c3161c;color:#fff;border-radius:12px;padding:10px 10px 10px 16px;margin-bottom:12px}
+.pinando strong,.pinando span{display:block}.pinando .bt{width:auto;min-height:46px;padding:10px 16px 6px;color:#c3161c;box-shadow:none}
+.agir.com-pin{grid-template-columns:1fr auto auto}.agir.com-pin .bt{font-size:16px;padding-left:10px;padding-right:10px}
+.agir.com-pin .pin{width:78px;background:var(--c);color:#fff;box-shadow:none}
+.medias{margin-bottom:20px}.medias .placar-dl{margin-bottom:8px}.medias .apoio{font-size:14px}
+.falta .rua{text-decoration:none;color:inherit}
+.com-mic .grande{height:66px;font-size:32px;font-weight:800}
+.com-mic:has(.grande) .bt{width:66px}
+.loja{display:grid;grid-template-columns:1fr 44px;align-items:center;border-bottom:1px solid var(--linha)}
+.loja>button:first-child{border:0;background:none;text-align:left;padding:10px 0;min-height:58px;line-height:1.25}
+.loja strong{display:block;font-size:17px}.loja small{color:var(--apoio);font-size:14px}.loja .redondo{color:var(--apoio)}

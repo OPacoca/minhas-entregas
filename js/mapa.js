@@ -1,12 +1,13 @@
 /* Mapa com a rota. Se o mapa não carregar, desenha um croqui do percurso. */
 import{reta}from'./rotas.js';
+import{noPonto,resto,rumoEm,giro}from'./navega.js';
 const ESTILO='https://tiles.openfreemap.org/styles/liberty';
 let gl,mapa,marcas=[],pronto=false,ultimo,falhou=false,eu=null;
 /* câmera na entrega: 'longe' mostra o caminho, 'perto' segue a pessoa, 'livre' é quando ela mexeu no mapa */
 let modo='longe',chave=null,partida=null,rumo=0,mexeuEm=0,pos=null,avisa=()=>{};
 export const aoMudarModo=f=>avisa=f;
 export const modoAtual=()=>modo;
-function muda(m){if(m===modo)return;modo=m;avisa(m)}
+function muda(m){if(m===modo)return;modo=m;avisa(m);desenha()}
 const caixa=()=>document.getElementById('mapa');
 const no=(c,h='')=>{const e=document.createElement('div');e.className=c;e.innerHTML=h;return e};
 const lar='<svg class="ic"><use href="#i-casa"/></svg>';
@@ -52,10 +53,18 @@ async function estilo(){
 /* seta branca que mostra o sentido da rota */
 function seta(){const n=40,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.strokeStyle='#fff';x.lineWidth=6;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(14,9);x.lineTo(27,20);x.lineTo(14,31);x.stroke();return x.getImageData(0,0,n,n)}
 
+/* guiando: o que já passou some; de perto aparece só o caminho até a próxima parada */
+const ORDEM={feito:0,depois:1,agora:2};
+function dados(d){const l=[];
+  for(const t of d.trechos){if(d.foco&&(t.fase==='feito'||(t.fase==='depois'&&modo==='perto')))continue;
+    l.push({type:'Feature',properties:{fase:t.fase,o:ORDEM[t.fase]},geometry:{type:'LineString',coordinates:d.foco&&t.fase==='agora'&&naLinha&&naLinha.pts===t.pts?resto(naLinha,sMostra):t.pts}})}
+  return{type:'FeatureCollection',features:l}}
+function desenha(){if(pronto&&ultimo)mapa.getSource('rota')?.setData(dados(ultimo))}
+/* os créditos do mapa ficam só no botão (i) */
+const fechaCredito=()=>{const a=caixa().querySelector('.maplibregl-ctrl-attrib');a?.classList.remove('maplibregl-compact-show');a?.removeAttribute('open')};
 function pinta(){
   const d=ultimo;if(!d||!pronto)return;
-  const ordem={feito:0,depois:1,agora:2};
-  const g={type:'FeatureCollection',features:d.trechos.map(t=>({type:'Feature',properties:{fase:t.fase,o:ordem[t.fase]},geometry:{type:'LineString',coordinates:t.pts}}))};
+  const g=dados(d);
   if(mapa.getSource('rota'))mapa.getSource('rota').setData(g);
   else{
     mapa.addSource('rota',{type:'geojson',data:g});mapa.addImage('seta',seta(),{pixelRatio:3});
@@ -66,6 +75,7 @@ function pinta(){
     mapa.addLayer({id:'rota-linha',type:'line',source:'rota',layout:lj,paint:{'line-color':cor(false),'line-width':larg(4,8.5)}},antes);
     mapa.addLayer({id:'rota-seta',type:'symbol',source:'rota',filter:['!=',['get','fase'],'feito'],layout:{'symbol-placement':'line','symbol-spacing':70,'icon-image':'seta','icon-size':['interpolate',['linear'],['zoom'],12,.55,16,.95],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-rotation-alignment':'map'}});
   }
+  if(d.foco&&naLinha&&!d.trechos.some(t=>t.pts===naLinha.pts))naLinha=null;
   marcas.forEach(m=>m.remove());
   eu=null;
   marcas=[...d.pontos].reverse().map(p=>{
@@ -74,25 +84,58 @@ function pinta(){
     if(p.tipo==='eu'&&d.foco)e.classList.add('indo');
     const m=new gl.Marker({element:e,anchor:gota?'bottom':'center',...(p.tipo==='eu'?{rotationAlignment:'map',pitchAlignment:'map',rotation:rumo}:{})}).setLngLat(p.at).addTo(mapa);if(p.tipo==='eu')eu=m;return m});
   /* mesma entrega na tela: não tira a câmera de onde está. Entrega nova: mostra de longe */
-  if(d.foco){if(d.chave===chave&&modo!=='longe'){mapa.resize();return}if(d.chave!==chave){const primeira=chave===null;chave=d.chave;partida=pos;modo='longe';avisa(modo);return enquadrar(primeira?0:900)}}
+  if(d.foco){if(d.chave===chave&&modo!=='longe'){mapa.resize();fechaCredito();return}if(d.chave!==chave){const primeira=chave===null;chave=d.chave;partida=pos;modo='longe';avisa(modo);return enquadrar(primeira?0:900)}}
   else{chave=null;modo='longe'}
   enquadrar(0);
 }
-export function enquadrar(duration=400){if(!pronto||!ultimo)return;mapa.resize();mapa.fitBounds(enquadra(ultimo),{padding:{top:ultimo.foco?134:70,bottom:ultimo.foco?64:46,left:44,right:44},maxZoom:16.2,bearing:0,pitch:0,duration})}
-function deLado(d=900){const h=caixa().clientHeight;mapa.easeTo({center:pos,zoom:velo>14?16.3:17.4,bearing:rumo,pitch:45,offset:[0,h*.22],duration:d,easing:t=>t})}
-let velo=0;
-/* chega uma posição do GPS */
+export function enquadrar(duration=400){if(!pronto||!ultimo)return;mapa.resize();fechaCredito();mapa.fitBounds(enquadra(ultimo),{padding:{top:ultimo.foco?134:70,bottom:ultimo.foco?64:46,left:44,right:44},maxZoom:16.2,bearing:0,pitch:0,duration})}
+/* ---------- acompanhar ----------
+   O GPS avisa uma vez por segundo e com atraso. Entre um aviso e outro a seta anda na velocidade da pessoa,
+   grudada na linha da rua, e a câmera anda junto dela no mesmo quadro. */
+let naLinha=null,sFix=0,sMostra=0,fix=null,zoom=17,giroCam=0,laco=0,antes=0,pintou=0,dedo=false,calma=0,curvaPerto=false;
+const VEM=.45; /* segundos de adiantamento, para compensar o atraso do GPS e da tela */
+const atraso=()=>fix?Math.min(3,Math.max(0,(Date.now()-fix.t)/1000))+VEM:0;
+function anda(agora){
+  laco=0;if(!pronto||!ultimo?.foco||!fix||document.hidden||!caixa().offsetParent){antes=0;return}
+  if(agora-antes<30){laco=requestAnimationFrame(anda);return} /* uns 30 quadros por segundo bastam e poupam bateria */
+  const dt=antes?Math.min(.2,(agora-antes)/1000):.03;antes=agora;
+  let alvoRumo,para;
+  if(naLinha){
+    para=Math.min(naLinha.total,sFix+fix.vel*atraso());const d=para-sMostra;
+    if(Math.abs(d)>60)sMostra=para;else if(d>0||d<-12)sMostra+=d*Math.min(1,dt*3.2);
+    pos=noPonto(naLinha,sMostra);alvoRumo=rumoEm(naLinha,sMostra);
+  }else{
+    const m=fix.vel*Math.min(1.5,atraso())/111320,k=Math.cos(fix.at[1]*Math.PI/180),rr=(fix.rumo??rumo)*Math.PI/180,al=[fix.at[0]+Math.sin(rr)*m/k,fix.at[1]+Math.cos(rr)*m];
+    if(!pos||reta(pos,al)>.08)pos=al;else{const f=Math.min(1,dt*3.2);pos=[pos[0]+(al[0]-pos[0])*f,pos[1]+(al[1]-pos[1])*f]}
+    alvoRumo=fix.rumo??rumo}
+  rumo=(rumo+giro(rumo,alvoRumo)*Math.min(1,dt*6)+360)%360;
+  eu?.setLngLat(pos).setRotation(rumo);const e=ultimo.pontos.find(x=>x.tipo==='eu');if(e)e.at=pos;
+  if(modo==='perto'&&!dedo){
+    giroCam=(giroCam+giro(giroCam,rumo)*Math.min(1,dt*3)+360)%360;
+    const z=curvaPerto?17.9:fix.vel>16?16.4:17.4;zoom+=(z-zoom)*Math.min(1,dt*1.4);
+    if(agora>calma)mapa.easeTo({center:pos,zoom,bearing:giroCam,pitch:45,offset:[0,caixa().clientHeight*.22],duration:0});
+  }
+  if(naLinha&&agora-pintou>260){pintou=agora;desenha()}
+  /* parado e no lugar: descansa até o próximo aviso do GPS */
+  if(fix.vel<.5&&Math.abs(giro(rumo,alvoRumo))<1&&Math.abs(giro(giroCam,rumo))<1&&agora>calma+400&&(!naLinha||Math.abs(para-sMostra)<1)&&!curvaPerto){antes=0;desenha();return}
+  laco=requestAnimationFrame(anda)}
+const liga=()=>{if(!laco)laco=requestAnimationFrame(anda)};
+/* da vista de longe para a de perto, com um voo curto */
+function aproxima(ms=700){giroCam=rumo;zoom=17.2;calma=performance.now()+ms;mapa.easeTo({center:pos,zoom,bearing:giroCam,pitch:45,offset:[0,caixa().clientHeight*.22],duration:ms})}
+/* chega uma posição do GPS: {at, rumo, vel, t, linha, s, curva}; linha vem quando a pessoa está em cima do caminho */
 export function seguir(p){
-  pos=p.at;if(p.rumo!==null&&p.rumo!==undefined)rumo=p.rumo;velo=p.vel||0;
-  if(ultimo){const e=ultimo.pontos.find(x=>x.tipo==='eu');if(e)e.at=pos}
+  const era=naLinha;fix={at:p.at,rumo:p.rumo,vel:p.vel||0,t:Math.min(Date.now(),Math.max(Date.now()-2500,p.t||0))};
+  naLinha=p.linha||null;curvaPerto=p.curva!=null&&p.curva<70;
+  if(naLinha){sFix=p.s;if(era!==naLinha)sMostra=p.s}
+  if(!pos)pos=p.at;
   if(!pronto||!ultimo?.foco)return;
-  eu?.setLngLat(pos).setRotation(rumo);
-  partida=partida||pos;
-  if(modo==='longe'&&reta(partida,pos)>.025)muda('perto');
-  if(modo==='livre'&&Date.now()-mexeuEm>12000&&(velo>2||reta(partida,pos)>.04))muda('perto');
-  if(modo==='perto')deLado();
+  partida=partida||p.at;
+  if(modo==='longe'&&reta(partida,p.at)>.025){muda('perto');aproxima()}
+  if(modo==='livre'&&Date.now()-mexeuEm>12000&&(fix.vel>2||reta(partida,p.at)>.04)){muda('perto');aproxima()}
+  liga();
 }
-export function trocaModo(){if(!pronto||!ultimo?.foco)return;partida=pos;if(modo==='perto'){muda('longe');enquadrar(700)}else if(pos){muda('perto');deLado(600)}}
+export function trocaModo(){if(!pronto||!ultimo?.foco)return;partida=fix?.at||pos;if(modo==='perto'){muda('longe');enquadrar(700)}else if(pos){muda('perto');aproxima(600);liga()}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){antes=0;if(fix)liga()}});
 
 async function carregar(){
   gl=gl||await import('../vendor/maplibre-gl.mjs');
@@ -110,13 +153,14 @@ export async function mostrar(d){
     const alvo=no('');alvo.id='gl';caixa().prepend(alvo);
     mapa=new gl.Map({container:alvo,style:st,bounds:enquadra(d),fitBoundsOptions:{padding:44,maxZoom:16},attributionControl:false,dragRotate:false,pitchWithRotate:false});
     mapa.touchZoomRotate.disableRotation();
-    for(const ev of['dragstart','zoomstart'])mapa.on(ev,e=>{if(e.originalEvent&&ultimo?.foco){mexeuEm=Date.now();partida=pos;muda('livre')}});
+    const el=mapa.getCanvasContainer();for(const ev of['touchstart','mousedown'])el.addEventListener(ev,()=>dedo=true,{passive:true});for(const ev of['touchend','touchcancel','mouseup'])addEventListener(ev,()=>dedo=false,{passive:true});
+    for(const ev of['dragstart','zoomstart'])mapa.on(ev,e=>{if(e.originalEvent&&ultimo?.foco){mexeuEm=Date.now();partida=fix?.at||pos;muda('livre')}});
     mapa.addControl(new gl.AttributionControl({compact:true}),'top-left');
     const desiste=()=>{if(pronto||falhou)return;falhou=true;try{mapa.remove()}catch{}mapa=null;alvo.remove();croqui(ultimo)};
     const relogio=setTimeout(desiste,15000);
     mapa.once('style.load',()=>{clearTimeout(relogio);if(falhou)return;pronto=true;pinta();
       mapa.once('idle',()=>document.getElementById('croqui')?.remove());setTimeout(()=>document.getElementById('croqui')?.remove(),4000);
-      const a=caixa().querySelector('.maplibregl-ctrl-attrib');a?.classList.remove('maplibregl-compact-show');a?.removeAttribute('open')});
+      fechaCredito();mapa.once('idle',fechaCredito)});
     mapa.on('error',e=>console.warn('mapa',e.error?.message));
   }catch(e){console.warn(e);falhou=true;mapa=null;croqui(ultimo)}
 }
