@@ -161,7 +161,8 @@ function bipar(){
   const base=ruasDe(S.cfg.city).catch(()=>null),jaJa=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
   const doTipo=n=>S.cfg.valores.find(x=>x.n===n)||(empresaDita('usar '+n,S.cfg.valores)?.n&&S.cfg.valores.find(x=>x.n===empresaDita('usar '+n,S.cfg.valores).n));
   let avisar='';
-  abrirCamera({cidade:S.cfg.city,correio:c=>jaJa(correio(c).then(l=>l.length?l:null).catch(()=>null),3500),
+  abrirCamera({cidade:S.cfg.city,correio:c=>jaJa(correio(c).then(l=>l.length?l:null).catch(()=>null),2500),
+    cepDaqui:async c=>{const m=await jaJa(base,600);if(!m)return false;m.ceps??=new Set(m.ruas.map(r=>String(r.cep||'').replace(/\D/g,'')));return m.ceps.has(c)},
     procurar:async(rua,n,b)=>{const m=await jaJa(base,1500);return m?procurarRua(m,rua,n,b).slice(0,3):[]},
     empresas:()=>[...new Set([...S.cfg.valores.map(x=>x.n).filter(temNome),'J&T','Loggi'].map(n=>doTipo(n)?.n||n))].map(n=>({n,cor:cor(n,S.cfg.valores)})),
     atual:()=>S.cfg.tipo,cor:n=>temNome(n)?cor(n,S.cfg.valores):'#2c3a4e',itens:()=>S.items,

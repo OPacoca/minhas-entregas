@@ -1,7 +1,8 @@
 /* Câmera das etiquetas: tira a foto, lê, mostra o endereço por cima da foto e espera o verde ou o X.
-   A foto fica só na memória enquanto é lida e conferida, e some depois. */
+   A foto não sai do celular. Nos testes fica guardada nele por até 7 dias (amostras.js), para a pessoa mandar se quiser. */
 import{lerEtiqueta,conferir}from'./etiqueta.js';
 import{parecido}from'./ruas.js';
+import*as Am from'./amostras.js';
 const ic=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dorme=ms=>new Promise(r=>setTimeout(r,ms));
@@ -9,15 +10,15 @@ const dorme=ms=>new Promise(r=>setTimeout(r,ms));
 const SONS={'J&T':[1500],Loggi:[900,1250],duvida:[600,600],repetido:[320]};let som;
 export function apito(q){try{som??=new(window.AudioContext||window.webkitAudioContext)();som.resume?.();(SONS[q]||[1150]).forEach((f,i)=>{const o=som.createOscillator(),g=som.createGain(),t=som.currentTime+i*.14;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(som.destination);o.start(t);o.stop(t+.13)})}catch{}}
 /* o leitor fica pronto na memória enquanto o app estiver aberto */
-let leitor=null,falhou='',baixado=0,ligado=false,ouvinte=null,fila=new Map(),vez=0,descansa=0;
+let leitor=null,falhou='',baixado=0,ligado=false,ouvinte=null,fila=new Map(),vez=0,descansa=0,conferente=0;
 function ligaLeitor(){
   clearTimeout(descansa);
   if(leitor)return;falhou='';ligado=false;baixado=0;leitor=new Worker(new URL('./leitor.js',import.meta.url),{type:'module'});
   const morre=t=>{falhou=t||'erro';leitor?.terminate();leitor=null;fila.forEach(f=>f([]));fila.clear();ouvinte?.()};
-  leitor.onmessage=({data:d})=>{if(d.parte!==undefined)baixado=d.parte;if(d.pronto)ligado=true;if(d.falha)return morre(d.falha);if(d.id){fila.get(d.id)?.(d.linhas);fila.delete(d.id)}ouvinte?.()};
+  leitor.onmessage=({data:d})=>{if(d.parte!==undefined)baixado=d.parte;if(d.pronto)ligado=true;if(d.conferente!==undefined)conferente=d.conferente;if(d.falha)return morre(d.falha);if(d.id){fila.get(d.id)?.(d.linhas);fila.delete(d.id)}ouvinte?.()};
   leitor.onerror=e=>morre(e.message);
 }
-const manda=(im,lado)=>new Promise(ok=>{if(!leitor)return ok([]);const id=++vez;fila.set(id,ok);leitor.postMessage({id,im,lado},[im])});
+const manda=(im,lado)=>new Promise(ok=>{if(!leitor)return ok([]);const id=++vez;fila.set(id,ok);if(ligado)setTimeout(()=>{if(fila.delete(id))ok([])},20000);leitor.postMessage({id,im,lado},[im])});
 const PLACAR='entregas.v1.leituras';
 const placar=()=>{try{return{ok:0,mudou:0,nao:0,...JSON.parse(localStorage.getItem(PLACAR))}}catch{return{ok:0,mudou:0,nao:0}}};
 const conta=k=>{const p=placar();p[k]++;try{localStorage.setItem(PLACAR,JSON.stringify(p))}catch{}};
@@ -27,7 +28,7 @@ export function abrirCamera(o){
   const d=document.getElementById('camera');let vivo=true,fluxo=null,ficha=null,semCamera='',tranca=null,luz=false,feitos=0,batendo=false,lendo=0,recado='',relogio;const prontas=[];
   d.innerHTML=`<video playsinline muted autoplay></video><div class="alvo" aria-hidden="true"><i></i><i></i><i></i><i></i></div><img class="cam-foto" alt="Foto da etiqueta" hidden><div class="cam-clarao" aria-hidden="true"></div>
     <div class="cam-topo"><button class="redondo" data-c="fecha" aria-label="Fechar a câmera">${ic('x')}</button><div class="cam-conta" aria-live="polite"></div><button class="redondo" data-c="luz" aria-label="Lanterna" aria-pressed="false" hidden>${ic('lanterna')}</button></div>
-    <div class="cam-pe"><div class="cam-tira"><p class="cam-diz" role="status"></p><div class="cam-linha"><button data-c="outra" class="cam-outra">${ic('camera')}<span>Câmera do celular</span></button><button data-c="foto" class="cam-disparo" aria-label="Tirar a foto da etiqueta"></button><span></span></div></div><div class="cam-ficha" hidden></div></div>
+    <div class="cam-pe"><div class="cam-tira"><p class="cam-diz" role="status"></p><div class="cam-linha"><button data-c="outra" class="cam-outra">${ic('camera')}<span>Câmera do celular</span></button><button data-c="foto" class="cam-disparo" aria-label="Tirar a foto da etiqueta"></button><button data-c="testes" class="cam-outra dir" hidden>${ic('mandar')}<span></span></button></div></div><div class="cam-ficha" hidden></div></div>
     <input type="file" accept="image/*" capture="environment" hidden>`;
   const $=s=>d.querySelector(s),video=$('video'),arq=$('input[type=file]'),diz=(t,q='')=>{const e=$('.cam-diz');if(e.textContent!==t)e.textContent=t;e.className='cam-diz '+q};
   const barra=()=>{const m=new Map();for(const i of o.itens())if(i.st==='pend')m.set(i.tipo||'',(m.get(i.tipo||'')||0)+1);$('.cam-conta').innerHTML=[...m].map(([n,q])=>`<span style="--c:${o.cor(n)}">${esc(n&&n!=='Pacote'?n:'Pacotes')} <b>${q}</b></span>`).join('')||'<span class="nada">Nenhum pacote ainda</span>'};
@@ -35,11 +36,12 @@ export function abrirCamera(o){
     if(lendo)return diz((ligado?lendo===1?'Lendo a foto':`Lendo ${lendo} fotos`:`Preparando o leitor: ${Math.round(baixado*100)}%`)+'. Já pode tirar a próxima.','le');
     if(!ligado&&baixado<1&&baixado>0)return diz(`Preparando o leitor: ${Math.round(baixado*100)}%. Só baixa na primeira vez.`);
     diz(feitos?`Pronto para o próximo. ${feitos} ${feitos===1?'lido':'lidos'} agora.`:'Encaixe a etiqueta e toque no botão')};
+  const testes=async()=>{const n=(await Am.todas()).length,b=vivo&&$('[data-c=testes]');if(b){b.hidden=!n;b.querySelector('span').textContent=`Mandar ${n} ${n===1?'teste':'testes'}`}};testes();
   const avisa=t=>{recado=t;clearTimeout(relogio);relogio=setTimeout(()=>{recado='';estado()},2600);estado()};
   ouvinte=estado;ligaLeitor();barra();estado();
   const solta=f=>{if(f?.url){URL.revokeObjectURL(f.url);f.url=''}};
   const fecha=()=>{if(!vivo)return;vivo=false;ouvinte=null;clearTimeout(relogio);fluxo?.getTracks().forEach(t=>t.stop());tranca?.release?.().catch(()=>{});document.removeEventListener('visibilitychange',volta);prontas.forEach(solta);solta(ficha);d.innerHTML='';o.fim(feitos);
-    descansa=setTimeout(()=>{leitor?.terminate();leitor=null;ligado=false;fila.clear()},180000)}; /* devolve a memória do celular */
+    descansa=setTimeout(()=>{leitor?.terminate();leitor=null;ligado=false;conferente=0;fila.clear()},180000)}; /* devolve a memória do celular */
   d.onclose=fecha;d.oncancel=e=>{if(ficha?.editando){e.preventDefault();ficha.editando=false;desenha()}};
 
   /* celular com várias câmeras: a principal é a que foca de perto */
@@ -59,32 +61,36 @@ export function abrirCamera(o){
   const volta=()=>{if(!vivo)return;if(document.hidden)fluxo?.getTracks().forEach(t=>t.stop());else liga()};
   document.addEventListener('visibilitychange',volta);
 
-  /* foto na melhor qualidade que a câmera der; se ela demorar, usa a imagem da tela */
+  /* foto da câmera em tamanho médio (a grande demora e não lê melhor); se ela demorar, usa a imagem da tela */
+  let medida=null;
   async function tira(){
     const t=fluxo?.getVideoTracks()[0];if(!t||t.readyState!=='live'||!video.videoWidth)return null;
-    const tela=()=>new Promise(ok=>{const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;c.getContext('2d').drawImage(video,0,0);c.toBlob(ok,'image/jpeg',.92)});
-    if(!('ImageCapture'in window))return tela();
-    const reserva=await tela();
-    return Promise.race([new ImageCapture(t).takePhoto().then(b=>b?.size>20000?b:reserva).catch(()=>reserva),dorme(3000).then(()=>reserva)]);
+    const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;c.getContext('2d').drawImage(video,0,0);
+    const tela=()=>new Promise(ok=>c.toBlob(ok,'image/jpeg',.92));if(!('ImageCapture'in window))return tela();
+    const q=new ImageCapture(t);
+    if(medida===null){medida={};const p=await Promise.race([q.getPhotoCapabilities().catch(()=>null),dorme(400)]),w=p?.imageWidth,h=p?.imageHeight;if(w?.max>2600&&h?.max){const k=2400/Math.max(w.max,h.max);medida={imageWidth:Math.max(w.min||0,Math.round(w.max*k)),imageHeight:Math.max(h.min||0,Math.round(h.max*k))}}}
+    return Promise.race([q.takePhoto(medida).then(b=>b?.size>20000?b:tela()).catch(()=>tela()),dorme(1200).then(tela)]);
   }
   let barras=null;if('BarcodeDetector'in window)try{barras=new BarcodeDetector({formats:['code_128','qr_code','data_matrix','itf','code_39']})}catch{}
   async function abreFoto(b){const i=await createImageBitmap(b),k=Math.min(1,2600/Math.max(i.width,i.height));if(k===1)return i;const n=await createImageBitmap(i,{resizeWidth:Math.round(i.width*k),resizeHeight:Math.round(i.height*k),resizeQuality:'high'});i.close();return n}
-  async function entende(im,lado,cods){
-    const l=await manda(im,lado),et=lerEtiqueta(l,cods);return et?await conferir(et,{...o,parecido}).catch(()=>null)||{addr:'',comp:'',empresa:et.empresa,cod:et.cod,duvida:'nada'}:null}
-  async function le(b){
-    lendo++;estado();const t0=performance.now(),f={url:URL.createObjectURL(b)};
-    try{const im=await abreFoto(b),de=await createImageBitmap(im),cods=barras?(await barras.detect(im).catch(()=>[])).map(x=>x.rawValue):[];
-      let r=await entende(im,800,cods);
-      /* não deu certeza: olha outra vez, com mais detalhe */
-      if(!r||/nada|sem|rua|numero/.test(r.duvida)){const n=await entende(de,1280,cods),v=x=>!x?9:({nada:8,sem:5,rua:4,numero:3,cep:2}[x.duvida]||0);if(v(n)<v(r))r=n}else de.close();
-      Object.assign(f,r||{addr:'',comp:'',empresa:'',cod:cods.find(c=>/^(888|999)\d{12}$/.test(c))||'',duvida:'nada'})}
+  async function entende(im,lado,cods,f){
+    const l=await manda(im,lado);f.linhas=l.map(x=>x.t+(x.t2&&x.t2!==x.t?'  ('+x.t2+')':''));const et=lerEtiqueta(l,await cods);f.leu1=performance.now();return et?await conferir(et,{...o,parecido}).catch(()=>null)||{addr:'',comp:'',empresa:et.empresa,cod:et.cod,duvida:'nada'}:null}
+  async function le(b,t0=performance.now()){
+    lendo++;estado();const f={url:URL.createObjectURL(b),foto:b},t1=performance.now();let t2=t1;
+    try{const im=await abreFoto(b),de=await createImageBitmap(im),cods=barras?Promise.race([barras.detect(de).then(l=>l.map(x=>x.rawValue)).catch(()=>[]),dorme(1500).then(()=>[])]):[];t2=performance.now();
+      f.tam=`${im.width}x${im.height}`;let r=await entende(im,800,cods,f);
+      /* não entendeu: olha outra vez, com mais detalhe */
+      if(!r||/nada|sem/.test(r.duvida)){const l1=f.linhas,n=await entende(de,1280,cods,f),v=x=>!x?9:({nada:8,sem:5,rua:4,numero:3,cep:2}[x.duvida]||0);if(v(n)<v(r))r=n;else f.linhas=l1;f.duas=true}
+      Object.assign(f,r||{addr:'',comp:'',empresa:'',cod:(await cods).find(c=>/^(888|999)\d{12}$/.test(c))||'',duvida:'nada'})}
     catch(e){console.warn(e);Object.assign(f,{addr:'',comp:'',empresa:'',cod:'',duvida:'nada'})}
-    lendo--;f.seg=(performance.now()-t0)/1000;if(!vivo)return solta(f);prontas.push(f);if(!ficha)proxima();else desenha()}
+    const s=x=>(x/1000).toFixed(1),fim=performance.now();lendo--;f.seg=(fim-t0)/1000;f.tempos=`Tempo: foto ${s(t1-t0)}, abrir ${s(t2-t1)}, ler ${s((f.leu1||fim)-t2)}, conferir ${s(fim-(f.leu1||fim))} s | ${f.tam||''} | ${navigator.hardwareConcurrency||'?'} núcleos | conferente ${conferente}${f.duas?' | 2 leituras':''}`;
+    if(!vivo)return solta(f);prontas.push(f);if(!ficha)proxima();else desenha()}
+  const anota=(f,foi)=>{if(f.foto)Am.guarda({foto:f.foto,leu:[f.lida,f.compLido].filter(Boolean).join(' | '),ficou:[f.addr,f.comp].filter(Boolean).join(' | '),empresa:f.tipo,foi,tempos:f.tempos,linhas:f.linhas}).then(testes)};
   function proxima(){
     const r=prontas.shift();if(!r)return estado();
     if(r.cod&&o.itens().some(i=>i.cod===r.cod)){solta(r);apito('repetido');navigator.vibrate?.(250);avisa('Este pacote já está na lista');return proxima()}
-    const tipo=r.empresa||o.atual();ficha={...r,tipo,lida:r.addr,lidoTipo:tipo,semEmpresa:!r.empresa,editando:false,escolhe:false};
-    ficha.dica={nada:'Não consegui ler esta etiqueta. Tire outra foto ou escreva.',sem:'Não achei o número. Toque no endereço para pôr.',numero:'Confira o número da casa.',cep:'O CEP é de outra rua. Confira o endereço.',rua:'Confira o nome da rua.'}[r.duvida]||'';
+    const tipo=r.empresa||o.atual();ficha={...r,tipo,lida:r.addr,compLido:r.comp,lidoTipo:tipo,semEmpresa:!r.empresa,editando:false,escolhe:false};
+    ficha.dica={nada:'Não consegui ler esta etiqueta. Tire outra foto ou escreva.',sem:'Não achei o número. Toque no endereço para pôr.',numero:'Fiquei em dúvida no número. Confira na foto.',cep:'O CEP é de outra rua. Confira o endereço.',rua:'Confira o nome da rua.'}[r.duvida]||'';
     apito(ficha.dica||ficha.semEmpresa?'duvida':tipo);navigator.vibrate?.(ficha.dica?[80,60,80]:80);desenha();
   }
   function desenha(){
@@ -108,15 +114,16 @@ export function abrirCamera(o){
   d.onclick=async e=>{const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
     if(a==='fecha')return d.close();
     if(a==='outra')return arq.click();
+    if(a==='testes'){b.disabled=true;const n=await Am.manda().catch(()=>0);b.disabled=false;if(vivo){testes();if(n)avisa(`${n} ${n===1?'teste mandado':'testes mandados'}`)}return}
     if(a==='luz'){luz=!luz;b.setAttribute('aria-pressed',luz);fluxo?.getVideoTracks()[0]?.applyConstraints({advanced:[{torch:luz}]}).catch(()=>{});return}
-    if(a==='foto'){if(batendo)return;batendo=true;b.classList.add('bate');navigator.vibrate?.(30);const f=await tira().catch(()=>null);batendo=false;if(!vivo)return;b.classList.remove('bate');
+    if(a==='foto'){if(batendo)return;batendo=true;const t0=performance.now();b.classList.add('bate');navigator.vibrate?.(30);const f=await tira().catch(()=>null);batendo=false;if(!vivo)return;b.classList.remove('bate');
       if(!f)return semCamera?arq.click():liga();
-      const c=$('.cam-clarao');c.classList.remove('on');void c.offsetWidth;c.classList.add('on');return le(f)}
+      const c=$('.cam-clarao');c.classList.remove('on');void c.offsetWidth;c.classList.add('on');return le(f,t0)}
     if(!ficha)return;
     if(a==='edita'){ficha.editando=true;return desenha()}
     if(a==='empresa'){ficha.escolhe=!ficha.escolhe;return desenha()}
-    if(a==='sim'){o.poe(ficha);conta(ficha.addr===ficha.lida&&ficha.tipo===ficha.lidoTipo?'ok':'mudou');feitos++;navigator.vibrate?.(40)}
-    if(a==='nao')conta('nao');
+    if(a==='sim'){o.poe(ficha);const igual=ficha.addr===ficha.lida&&ficha.tipo===ficha.lidoTipo&&ficha.comp===ficha.compLido;conta(igual?'ok':'mudou');anota(ficha,igual?'certo':'corrigido');feitos++;navigator.vibrate?.(40)}
+    if(a==='nao'){conta('nao');anota(ficha,'recusado')}
     solta(ficha);ficha=null;desenha();proxima()};
   d.showModal();liga();
 }

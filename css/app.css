@@ -541,3 +541,4 @@ body.pc{overflow:hidden}
 .cam-tira .cam-diz{margin-bottom:16px!important}
 @media(max-height:760px){.alvo{height:52vh}}
 .achada.so{color:#8a5a00}
+.cam-outra.dir{justify-self:end}.cam-outra[hidden]{display:none}
