@@ -2,7 +2,7 @@
 import*as R from'./rotas.js';
 import{partes,separaComplemento}from'./contas.js';
 import{mapaDeEscolha}from'./mapa.js';
-import{localizar,sugestoes,lojasPorNome}from'./lugares.js';
+import{localizar,sugestoes,lojasPorNome,lerLink,enderecoPerto}from'./lugares.js';
 import{parecido}from'./ruas.js';
 const ic=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -27,7 +27,7 @@ export function escolherLugar(o){return new Promise(fim=>{
 
   function procurar(){
     fecharMapa();
-    d.innerHTML=`${topo(o.titulo)}<label class="lupa">${ic('lupa')}<input id="b-txt" type="text" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="Rua e número, comércio ou CEP" value="${esc(digitado)}" aria-label="Rua e número, comércio ou CEP"></label>
+    d.innerHTML=`${topo(o.titulo)}<label class="lupa">${ic('lupa')}<input id="b-txt" type="text" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="Rua e número, comércio, CEP ou link" value="${esc(digitado)}" aria-label="Rua e número, comércio ou CEP"></label>
       <div class="achados" id="b-lista"></div>`;
     d.querySelector('[data-b=volta]').onclick=()=>d.close();
     const i=d.querySelector('#b-txt');
@@ -52,6 +52,9 @@ export function escolherLugar(o){return new Promise(fim=>{
   }
   async function buscar(){
     const q=o.entrega?separaComplemento(digitado.trim()):{texto:digitado.trim(),comp:''},t=q.texto,meu=++vez,cep=cepDe(t);comp=q.comp;
+    const lk=lerLink(digitado);
+    if(lk?.at){listar([],'Vendo onde fica');const e=await enderecoPerto(lk.at,o.cidade);if(meu!==vez)return;return conferir({rua:e.txt||'Ponto do mapa',n:'',aqui:true,at:lk.at,bairro:''})}
+    if(lk?.curto){if(!lk.texto)return listar([],'Esse link é curto e o app não consegue abrir. No Google Maps, toque no endereço do lugar, copie e cole aqui.');digitado=lk.texto;const i=d.querySelector('#b-txt');if(i)i.value=digitado;return buscar()}
     if(t.length<4)return listar([]);
     if(/^[\d.\s-]+$/.test(t)&&!cep)return listar([],'Digite os 8 números do CEP.');
     listar([],'Procurando');

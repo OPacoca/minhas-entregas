@@ -7,7 +7,8 @@ import{reais,virgula,numero,iso,porExtenso,dia,tempo,hora,quilometros,soma,parte
 import*as R from'./rotas.js';
 import*as G from'./gravador.js';
 import{mostrar}from'./mapa.js';
-import{localizar}from'./lugares.js';
+import{localizar,lerLink,enderecoPerto}from'./lugares.js';
+import{medida,segDe}from'./financas.js';
 import{ruasDe,procurarRua,procurarBairro,procurarLoja,parecido}from'./ruas.js';
 import{entender,lerMensagem,valorDo,precoGrupo,guardarPreco,mesmo,ordenar,tabelaReta}from'./corridas.js';
 
@@ -22,6 +23,9 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   /* ---------- achar o lugar: comércio guardado, bairro, rua ---------- */
   async function achar(txt){
     txt=txt.trim();if(!txt)return null;
+    const lk=lerLink(txt);
+    if(lk?.at)return doPonto(lk.at);
+    if(lk?.curto){if(!lk.texto){aviso('Esse link é curto e o app não consegue abrir. No Google Maps, toque no endereço do lugar, copie e cole aqui.');return{txt:'',at:null,bairro:''}}txt=lk.texto}
     const S=dados(),liso=txt.toLowerCase();
     const loja=S.comercios.find(c=>c.nome.toLowerCase()===liso)||S.comercios.map(c=>({c,s:parecido(c.nome,txt)})).filter(x=>x.s>=.9).sort((a,b)=>b.s-a.s)[0]?.c;
     if(loja)return{txt:loja.nome,end:loja.end,at:loja.at,bairro:loja.bairro,prec:'voce',loja:true};
@@ -38,6 +42,8 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     const rua=g.achou?.split(',')[0]?.trim(),certo=!g.duvida&&!g.soBairro&&rua&&p.n&&parecido(rua,p.rua)>=.86;
     return{txt:certo?[/^(rua|av|travessa|estrada|rodovia|alameda|pra[cç]a|viela|largo|r\b)/i.test(rua)?rua:(p.rua.match(/^(rua|avenida|travessa|alameda|estrada)\s/i)?.[0]||'')+rua,p.n].join(', '):q.texto,comp:q.comp,at:g.at,achou:g.achou,prec:g.prec,aprox:!!g.soBairro||g.prec==='rua',duvida:g.duvida||'',bairro:bairroDe(base,p,g)};
   }
+  /* um ponto do mapa vira endereço: a casa ou a rua mais perto */
+  async function doPonto(at){const e=await enderecoPerto(at,cfg().city);return{txt:e.txt||'Ponto no mapa',at,bairro:bonito(await ruasDe(cfg().city).catch(()=>null),e.bairro),prec:'voce'}}
   /* entre "Sao Dimas" e "São Dimas", mostra o que tem acento */
   const bonito=(base,n)=>{const l=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return base?.bairros.find(b=>l(b.nome)===l(n)&&/[^\x00-\x7f]/.test(b.nome))?.nome||n};
   const valorDito=t=>entender(t).val||entender('valor '+t).val;
@@ -96,7 +102,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   /* o turno como fica guardado */
   const pt=p=>p?.at?.map(v=>+v.toFixed(5));
   const ficha=(t,fim)=>{const c=contas(t,fim);return{data:t.data,inicio:t.inicio,fim,veh:t.veh,km:+c.km.toFixed(3),est:+t.gps.est.toFixed(3),gas:+c.gas.toFixed(3),linha:t.gps.pts.length>1?codifica(t.gps.pts):'',
-    corridas:c.f.map(x=>({n:x.n,cat:x.cat,...(x.pin?{pin:1,km:x.km}:{}),st:'feita',val:x.val,r:nome(x.ret),e:nome(x.ent),rb:x.ret?.bairro||'',eb:x.ent?.bairro||'',ra:pt(x.ret),ea:pt(x.ent),criada:x.criada||0,pegou:x.pegou||0,em:x.em}))}};
+    corridas:c.f.map(x=>({n:x.n,cat:x.cat,...(x.pin?{pin:1}:{}),...(x.km>0?{km:+x.km.toFixed(3)}:{}),...(x.seg?{seg:x.seg}:{}),st:'feita',val:x.val,r:nome(x.ret),e:nome(x.ent),rb:x.ret?.bairro||'',eb:x.ent?.bairro||'',ra:pt(x.ret),ea:pt(x.ent),criada:x.criada||0,pegou:x.pegou||0,em:x.em}))}};
   const turnos=()=>{const t=T();return[...(t&&(t.corridas.some(c=>c.st==='feita')||t.gps.km>.2)?[{...ficha(t,Date.now()),aberto:true}]:[]),...dados().turnos]};
   async function encerrar(){
     const ab=abertas().length;await G.agora();
@@ -112,7 +118,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   function vivo(){if(T()&&pagina()==='delivery'&&$('#dl-placar'))placar()}
   setInterval(vivo,20000);
   const linhaParada=(k,i,eta)=>{const c=corrida(k),p=ponto(k);return`<li><span class="num ${i?'':'prox'}">#${c.n}</span><button class="par" data-act="dl-abrir" data-id="${c.id}"><span><small class="oque">${ehRet(k)?'Retirar':'Entregar'}</small><span class="rua">${esc(p.txt)}</span>${selo(c.cat)}${p.comp?`<small class="comp">${esc(p.comp)}</small>`:''}<small>${esc(p.end||(p.bairro&&!p.txt.includes(p.bairro)?p.bairro:''))}</small>${p.at?'':'<small class="aviso">Não achei no mapa. Toque para corrigir</small>'}</span><span class="lado">${eta?hora(eta):''}${ehRet(k)?'':`<small>${c.val?reais(c.val):'sem valor'}</small>`}</span></button></li>`};
-  const feitaLi=c=>`<li class="feita${c.val?'':' falta'}"><span class="num ok">#${c.n}</span><button class="par" data-act="dl-abrir" data-id="${c.id}"><span><span class="rua">${c.pin?esc(c.ent?.txt||'Corrida do iFood'):`${esc(c.ret.txt)} para ${esc(c.ent.txt)}`}</span>${selo(c.cat)}${c.pin?`<small>${quilometros(c.km)} em ${tempo((c.em-c.pegou)/1000)}${c.val&&c.km>.1?`, ${reais(c.val/c.km)} por km`:''}</small>`:''}</span><span class="lado">${hora(c.em)}<small class="${c.val?'':'aviso'}">${c.val?reais(c.val):'Pôr valor'}</small></span></button></li>`;
+  const feitaLi=c=>`<li class="feita${c.val?'':' falta'}"><span class="num ok">#${c.n}</span><button class="par" data-act="dl-abrir" data-id="${c.id}"><span><span class="rua">${c.pin?esc(c.ent?.txt||'Corrida do iFood'):c.ret.txt&&c.ent.txt?`${esc(c.ret.txt)} para ${esc(c.ent.txt)}`:esc(c.ent.txt||c.ret.txt||'Corrida')}</span>${selo(c.cat)}${c.pin||c.seg?`<small>${quilometros(c.km||0)} em ${tempo(c.seg||(c.em-c.pegou)/1000)}${c.val&&c.km>.3?`, ${reais(c.val/c.km)} por km`:''}</small>`:c.esq?'<small>Colocada depois</small>':''}</span><span class="lado">${hora(c.em)}<small class="${c.val?'':'aviso'}">${c.val?reais(c.val):'Pôr valor'}</small></span></button></li>`;
   function tela(){
     const el=$('#dl-txt'),pg=$('#pg-delivery'),t=T(),S=dados();
     if(!t){pg.className='pg on semrota';return parado(el)}
@@ -123,20 +129,20 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     const q=p&&partes(p.txt);
     const conta='<div id="dl-placar" class="placar-dl"></div>';
     const pi=pino(),barra=pi?`<div class="pinando"><div><strong>iFood em andamento</strong><span id="dl-pino"></span></div><button class="bt" data-act="dl-pin-fim">Terminar</button></div>`:'';
-    const botaoPino=pi?'':`<button class="bt" data-act="dl-pin" style="margin-bottom:16px;color:${CAT.ifood.cor}">${ic('pino')}Peguei um iFood aqui</button>`;
     const veloc=tem?'':'<button class="veloc solto" data-act="marcar-radar" aria-label="Velocidade. Toque para marcar um radar"><b>–</b><small>km/h</small></button>';
     el.innerHTML=`${veloc}${k?barra:''}${k?`<div class="faixa-empresa" style="--c:${CAT[c.cat].cor}"><b class="etq">#${c.n}</b><strong>${ehRet(k)?'Retirar':'Entregar'}</strong><span>${CAT[c.cat].n}</span></div>
       <div class="placa"><div><span class="rua">${esc(q.rua)}</span><span class="n">${esc(q.n)}</span>${p.end||p.bairro?`<span class="bairro">${esc(p.end||(q.rua===p.bairro?'Bairro, sem o número':p.bairro))}</span>`:''}${p.comp?`<span class="comp">${esc(p.comp)}</span>`:''}</div></div>
       <p style="margin-bottom:16px">${ehRet(k)?`Depois leva para <strong>${esc(nome(c.ent))}</strong>. `:`Retirado em ${esc(c.ret.txt)}. `}<strong>${c.val?reais(c.val):'Sem valor'}</strong></p>
-      ${botaoPino}${conta}<h2>Ordem das paradas</h2><ol class="paradas">${lista}</ol>`
+      ${conta}<h2>Ordem das paradas</h2><ol class="paradas">${lista}</ol>`
       :pi?`<div class="faixa-empresa" style="--c:${CAT.ifood.cor}"><b class="etq">#${pi.n}</b><strong>iFood</strong><span id="dl-pino"></span></div>${conta}<p class="apoio" style="margin-bottom:20px">Contando desde ${esc(pi.ret.txt)}. Quando entregar, toque em Terminar e coloque quanto o iFood pagou.</p>`
-      :`${conta}<h1 style="margin-bottom:8px">${t.corridas.length?'Sem corrida agora':'Rodando'}</h1><p class="apoio" style="margin-bottom:22px">Pegou uma corrida? Toque em Falar corrida e diga: “retirada na Pizzaria do Zé, entrega na Rua Treze de Maio 250, 8 reais”. Também vale “do Jardim Brasil pro Centro”. No iFood, toque em iFood quando pegar a mercadoria.</p>`}
-      ${feitas().length?`<h2>Feitas</h2><ol class="paradas">${[...feitas()].reverse().map(feitaLi).join('')}</ol>`:''}
+      :`${conta}<h1 style="margin-bottom:8px">${t.corridas.length?'Sem corrida agora':'Rodando'}</h1><p class="apoio" style="margin-bottom:22px">Pegou uma corrida? Toque em Falar corrida e diga: “retirada na Pizzaria do Zé, entrega na Rua Treze de Maio 250, 8 reais”. Também vale “do Jardim Brasil pro Centro”. Se for do iFood, comece com “iFood”.</p>`}
+      ${feitas().length?`<h2>Feitas</h2><ol class="paradas">${[...feitas()].sort((a,b)=>b.em-a.em).map(feitaLi).join('')}</ol>`:''}
+      <button class="link" data-act="dl-faltou">Colocar corrida que faltou</button><br>
       ${(c=>medias({ganho:c.ganho,limpo:c.limpo,km:c.km,seg:c.seg,n:c.f.length},'corrida','Conta todo o tempo e km do turno, até esperando.'))(contas(t,Date.now()))}
       <button class="link" data-act="dl-tabela">Tabela de preços do grupo</button><br><button class="link" data-act="dl-lojas">Comércios guardados</button><br><button class="link vermelho" data-act="dl-parar">Parar de rodar</button>
       <div class="fixo">${k?`<div class="agir tres"><a class="bt faixa" target="_blank" rel="noopener" aria-label="Abrir no Google Maps" href="https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&dir_action=navigate&destination=${alvo}">${ic('navegar')}Maps</a><button class="bt verdao" data-act="dl-feito" data-k="${k}">${ic('ok')}<span>${ehRet(k)?'Peguei':'Entreguei'}</span></button><button class="bt azul mais" data-act="dl-falar" aria-label="Falar nova corrida">${ic('mic')}</button></div>`
         :pi?`<div class="agir fala"><button class="bt verdao" data-act="dl-pin-fim">${ic('ok')}Terminar iFood</button><button class="bt azul mais" data-act="dl-falar" aria-label="Falar nova corrida">${ic('mic')}</button></div>`
-        :`<div class="agir fala com-pin"><button class="bt faixa" data-act="dl-falar">${ic('mic')}Falar corrida</button><button class="bt pin" data-act="dl-pin" style="--c:${CAT.ifood.cor}">iFood</button><button class="bt" data-act="dl-digitar" aria-label="Digitar corrida">${ic('teclado')}</button></div>`}</div>`;
+        :`<div class="agir fala"><button class="bt faixa" data-act="dl-falar">${ic('mic')}Falar corrida</button><button class="bt" data-act="dl-digitar" aria-label="Digitar corrida">${ic('teclado')}</button></div>`}</div>`;
     placar();
     if(tem){pg.prepend($('#mapa'));
       const l=t.ordem.filter(x=>t.trechos[x]).map((x,i)=>({fase:i?'depois':'agora',pts:t.trechos[x].pts}));if(t.gps.pts.length>1)l.unshift({fase:'feito',pts:t.gps.pts});
@@ -154,7 +160,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       ${S.turnos.length?`<div class="sec"><h2>Turnos</h2></div>${S.turnos.slice(0,40).map((t,i)=>`<button class="lote" data-act="dia" data-d="${t.data}"><span><strong>${porExtenso(t.data)}</strong><br><span class="apoio">${tempo((t.fim-t.inicio)/1000)}, ${quilometros(t.km)}, ${t.corridas.length} ${t.corridas.length===1?'corrida':'corridas'}</span></span><span class="v">${reais(soma(t.corridas,x=>x.val))}${ic('seta')}</span></button>`).join('')}`:''}`;
   }
   /* iFood por pino tem km e tempo próprios; do grupo, a média por corrida */
-  const porTipo=l=>['grupo','ifood'].map(x=>{const a=l.filter(c=>c.cat===x&&c.val>0);if(!a.length)return'';const p=a.filter(c=>c.pin&&c.km>.1),km=soma(p,c=>c.km),h=soma(p,c=>(c.em-c.pegou)/36e5);
+  const porTipo=l=>['grupo','ifood'].map(x=>{const a=l.filter(c=>c.cat===x&&c.val>0);if(!a.length)return'';const p=a.filter(c=>medida(c)&&c.km>.1),km=soma(p,c=>c.km),h=soma(p,c=>segDe(c)/3600);
     return`<p class="compara">${selo(x)} média de <strong>${reais(soma(a,c=>c.val)/a.length)}</strong> por corrida${km?`, ${reais(soma(p,c=>c.val)/km)} por km${h>.02?` e ${reais(soma(p,c=>c.val)/h)} por hora em corrida`:''}`:''}.</p>`}).join('');
   /* ---------- falar ---------- */
   function ouvir(titulo,dica,usa){
@@ -170,21 +176,24 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   const falar=()=>ouvir('Fale a corrida','Retirada em tal lugar, entrega em tal lugar, e o valor.',t=>{const x=entender(t);formulario(null,x)});
 
   /* ---------- formulário da corrida ---------- */
-  function formulario(c,x={}){
+  /* esq: corrida que já foi feita e não foi lançada: {t: turno, vivo} */
+  function formulario(c,x={},esq=null){
     const S=dados(),novo=!c;let cat=c?.cat||x.cat||S.ultCat||'grupo',mexeuVal=!!(c?.val||x.val);
     let semValor=!!c,pulou=false;const P={ret:c?.ret||null,ent:c?.ent||null},vez={ret:0,ent:0},busca={};
     const usadas=S.comercios.slice(0,8);
-    const campo=(k,t,v)=>`<div class="campo"><span>${t}</span><div class="com-mic"><input id="d-${k}" value="${esc(v)}" placeholder="${k==='ret'?'Comércio, rua ou bairro':'Rua e número, ou bairro'}" autocomplete="off" enterkeyhint="done" aria-label="${t}">${Voz?`<button type="button" class="bt" data-mic="${k}" aria-label="Falar: ${t}">${ic('mic')}</button>`:''}</div>${k==='ret'&&usadas.length?`<div class="chips lojas">${usadas.map((l,i)=>`<button type="button" data-loja="${i}">${esc(l.nome)}</button>`).join('')}</div>`:''}<div id="d-${k}-st" class="achado" role="status"></div></div>`;
-    abrirFolha(`<h2>${novo?'Nova corrida':'Corrida #'+c.n}</h2><form>
-      ${novo&&!x.ret&&!x.ent?`<button type="button" class="bt" data-act="dl-colar" style="margin-bottom:16px">${ic('colar')}Colar mensagem do grupo</button>`:''}
+    const campo=(k,t,v)=>`<div class="campo"><span>${t}</span><div class="com-mic"><input id="d-${k}" value="${esc(v)}" placeholder="${k==='ret'?'Comércio, rua, bairro ou link':'Rua e número, bairro ou link'}" autocomplete="off" enterkeyhint="done" aria-label="${t}">${Voz?`<button type="button" class="bt" data-mic="${k}" aria-label="Falar: ${t}">${ic('mic')}</button>`:''}</div><button type="button" class="link aqui" data-aqui="${k}">${ic('mira')}Estou aqui agora</button>${k==='ret'&&usadas.length?`<div class="chips lojas">${usadas.map((l,i)=>`<button type="button" data-loja="${i}">${esc(l.nome)}</button>`).join('')}</div>`:''}<div id="d-${k}-st" class="achado" role="status"></div></div>`;
+    abrirFolha(`<h2>${esq?'Corrida que faltou':novo?'Nova corrida':'Corrida #'+c.n}</h2><form>
+      ${novo&&!esq&&!x.ret&&!x.ent?`<button type="button" class="bt" data-act="dl-colar" style="margin-bottom:16px">${ic('colar')}Colar mensagem do grupo</button>`:''}
       <div class="troca" role="group" aria-label="De onde veio">${Object.entries(CAT).map(([k,v])=>`<button type="button" data-cat="${k}" aria-pressed="${k===cat}">${v.n}</button>`).join('')}</div>
       ${campo('ret','Retirar em',c?.ret.txt??x.ret??'')}${campo('ent','Entregar em',c?.ent.txt??x.ent??'')}
       <div id="d-perguntas"></div>
       <div class="campo"><span>Valor da corrida</span><div class="com-mic"><input id="d-val" inputmode="numeric" enterkeyhint="done" data-reais aria-label="Valor da corrida" value="${c?.val||x.val?virgula(c?.val||x.val):''}">${Voz?`<button type="button" class="bt" id="d-val-mic" aria-label="Falar o valor">${ic('mic')}</button>`:''}</div><small id="d-dica" role="status"></small></div>
-      <div class="passos"><button class="bt faixa">${novo?'Pôr na rota':'Salvar corrida'}</button>
+      ${esq?campoPosicao(esq.t):c?.st==='feita'?campoPosicao(T(),c):''}
+      <div class="passos"><button class="bt faixa">${esq?'Colocar corrida':novo?'Pôr na rota':'Salvar corrida'}</button>
       ${c&&c.st!=='feita'?`<button type="button" class="bt" data-f="${c.st==='ir'?'peguei':'entreguei'}">${c.st==='ir'?'Já peguei esta':'Já entreguei esta'}</button><button type="button" class="bt" data-f="primeiro">Fazer esta primeiro</button>`:''}
       ${c?.st==='feita'?'<button type="button" class="bt" data-f="volta">Não entreguei ainda</button>':''}
       ${c?'<button type="button" class="bt perigo" data-f="apaga">Desistir desta corrida</button>':''}</div></form>`);
+    if(esq||c?.st==='feita')ligaPosicao(esq?esq.t:T(),c);
     const val=$('#d-val'),dig=val.oninput;val.oninput=()=>{dig();mexeuVal=!!val.value;preco()};
     const status=k=>{const e=$(`#d-${k}-st`),p=P[k];if(!e)return;
       e.innerHTML=busca[k]?'<span class="apoio">Procurando</span>':!p?'':p.opcoes?listaLojas(p.opcoes,p.txt)+`<button type="button" class="link" data-mapa="${k}">Não é nenhum destes. Mostrar no mapa</button>`:!p.at?`<button type="button" class="link" data-mapa="${k}">Não achei. Mostrar onde fica</button>${noGoogle(p.txt)}`:`<span class="${p.aprox||p.duvida?'aviso':'verde'}">${p.loja||p.end?esc(p.end||p.txt):p.prec==='bairro'?'Só o bairro, ponto aproximado':p.prec==='lugar'?`Achei no mapa${p.bairro?', '+esc(p.bairro):''}. Confira`:esc(p.duvida?`No mapa é ${p.duvida}`:p.prec==='numero'?`Casa localizada${p.bairro?', '+p.bairro:''}`:p.prec==='voce'?'Ponto marcado por você':`Achei a rua${p.bairro?', '+p.bairro:''}`)}</span><button type="button" class="link" data-mapa="${k}">Ver no mapa</button>`;
@@ -225,15 +234,18 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     for(const k of['ret','ent']){const e=$(`#d-${k}`);e.onchange=()=>resolver(k);e.onkeydown=z=>{if(z.key==='Enter'){z.preventDefault();e.blur()}};if(P[k])status(k);else resolver(k)}
     val.onkeydown=z=>{if(z.key==='Enter'){z.preventDefault();val.blur()}};
     folha.querySelectorAll('[data-loja]').forEach(b=>b.onclick=()=>{$('#d-ret').value=usadas[b.dataset.loja].nome;resolver('ret')});
+    folha.querySelectorAll('[data-aqui]').forEach(b=>b.onclick=async()=>{const k=b.dataset.aqui,meu=++vez[k];b.disabled=true;const at=await onde()||await gps(3000);b.disabled=false;if(!$(`#d-${k}`)||meu!==vez[k])return;if(!at)return aviso('Não consegui a localização. Libere ela para este site nas permissões do Chrome.');
+      P[k]=await doPonto(at);if(!$(`#d-${k}`))return;$(`#d-${k}`).value=P[k].txt;status(k);preco()});
     folha.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;folha.querySelectorAll('[data-cat]').forEach(q=>q.setAttribute('aria-pressed',q===b));preco()});
     folha.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>{const k=b.dataset.mic;ouvir(k==='ret'?'Onde retira?':'Onde entrega?','Comércio, rua e número, ou só o bairro.',t=>{const z=entender(t);$(`#d-${k}`).value=z[k]||z.ret||z.ent||t;if(z.val&&!mexeuVal){val.value=virgula(z.val);mexeuVal=true}resolver(k)})});
     const vm=$('#d-val-mic');if(vm)vm.onclick=()=>ouvir('Quanto paga?','Exemplo: 8 reais, ou 8 e 50.',t=>{const v=valorDito(t);if(!v)return aviso(`Não entendi o valor em “${t}”.`);val.value=virgula(v);mexeuVal=true;preco()});
     preco();
     const fechar=()=>{folha.close();if(!T())return;planejar()};
     folha.querySelector('form').onsubmit=async e=>{e.preventDefault();
-      for(const k of['ret','ent'])if(!$(`#d-${k}`).value.trim()){aviso(k==='ret'?'Falta onde retirar.':'Falta onde entregar.');return $(`#d-${k}`).focus()}
+      for(const k of['ret','ent'])if(!$(`#d-${k}`).value.trim()){if(esq){P[k]={txt:'',at:null,bairro:''};continue}aviso(k==='ret'?'Falta onde retirar.':'Falta onde entregar.');return $(`#d-${k}`).focus()}
       const bt=folha.querySelector('.passos .faixa');bt.disabled=true;
-      resolver('ret');resolver('ent');await Promise.all([busca.ret,busca.ent]);await 0;bt.disabled=false;if(!folha.open||!T())return;
+      resolver('ret');resolver('ent');await Promise.all([busca.ret,busca.ent]);await 0;bt.disabled=false;if(!folha.open||(!T()&&!esq))return;
+      if(esq&&!P.ret?.txt&&!P.ent?.txt&&!numero(val.value))return aviso('Coloque pelo menos o endereço ou o valor.');
       for(const k of['ret','ent'])if(!P[k])return;
       const q=['ret','ent'].find(k=>P[k].opcoes&&!pulou);if(q){pulou=true;return aviso('Confirme qual é o comércio na lista, ou toque de novo para seguir sem o ponto no mapa.')}
       preco();const v=numero(val.value),fp=faltam(),fv=fp.filter(q=>!q.b||!(resp[q.b]>0));
@@ -241,6 +253,8 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       for(const q of fp)if(q.b&&resp[q.b]>0)guardarPreco(S.precos,q.b,resp[q.b]);
       S.ultCat=cat;
       const li=S.comercios.findIndex(l=>l.nome===P.ret.txt);if(li>0)S.comercios.unshift(...S.comercios.splice(li,1));
+      if(esq){por(esq,{cat,ret:P.ret||{txt:''},ent:P.ent||{txt:''},val:v},+$('#d-pos').value);folha.close();return depoisDeMexer(esq.t)}
+      if(c?.st==='feita'){Object.assign(c,{cat,ret:P.ret,ent:P.ent,val:v});mover(T(),c,+$('#d-pos').value);salvar();folha.close();return tela()}
       if(c){const igual=c.ret===P.ret&&c.ent===P.ent;Object.assign(c,{cat,ret:P.ret,ent:P.ent,val:v});if(igual){salvar();folha.close();return tela()}}
       else{const t=T();t.corridas.push({id:Date.now().toString(36),n:++t.n,cat,ret:P.ret,ent:P.ent,val:v,st:'ir',criada:Date.now()})}
       fechar()};
@@ -248,10 +262,34 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       if(f==='primeiro'){t.fixa=c.id+(c.st==='ir'?'r':'e')}
       if(f==='apaga')t.corridas.splice(t.corridas.indexOf(c),1);
       if(f==='volta'){c.st='levar';delete c.em}
+      if(f==='peguei'||f==='entreguei')medir(c);
       if(f==='peguei'){c.st='levar';c.pegou=Date.now()}
       if(f==='entreguei'){c.st='feita';c.em=Date.now()}
       fechar()});
   }
+
+  /* ---------- número da corrida: encaixar uma esquecida ou mudar de lugar ---------- */
+  const nomeC=c=>{const f=z=>typeof z==='string'?z:z?.txt||'';return f(c.e??c.ent)||f(c.r??c.ret)||(c.cat==='ifood'?'Corrida do iFood':'Corrida')};
+  const numerada=t=>{t.corridas.forEach((c,i)=>{if(!c.n)c.n=i+1});return[...t.corridas].sort((a,b)=>a.n-b.n)};
+  const campoPosicao=(t,c)=>{const l=numerada(t).filter(x=>x!==c),v=c?Math.min(c.n,l.length+1):l.length+1;return`<div class="campo"><span>Que número ela foi?</span><div class="passo"><button type="button" class="bt" data-pos="-1" aria-label="Diminuir">−</button><input id="d-pos" inputmode="numeric" enterkeyhint="done" value="${v}" aria-label="Número da corrida"><button type="button" class="bt" data-pos="1" aria-label="Aumentar">+</button></div><small id="d-pos-t" role="status"></small></div>`};
+  function ligaPosicao(t,c){const l=numerada(t).filter(x=>x!==c),e=$('#d-pos'),mostra=()=>{const k=Math.max(1,Math.min(l.length+1,parseInt(e.value)||1)),a=l[k-2],b=l[k-1];$('#d-pos-t').textContent=!l.length?'É a única.':`${a?`Depois de ${nomeC(a)}`:''}${b?`${a?', antes':'Antes'} de ${nomeC(b)}. As seguintes mudam de número.`:'. Fica por último.'}`;return k};
+    folha.querySelectorAll('[data-pos]').forEach(b=>b.onclick=()=>{e.value=Math.max(1,Math.min(l.length+1,(parseInt(e.value)||1)+ +b.dataset.pos));mostra()});
+    e.oninput=mostra;e.onblur=()=>e.value=mostra();e.onkeydown=z=>{if(z.key==='Enter'){z.preventDefault();e.blur()}};mostra()}
+  /* põe a corrida no lugar k: as seguintes andam uma casa, e a hora fica entre as vizinhas */
+  function mover(t,c,k){const l=numerada(t).filter(x=>x!==c),era=c.n;k=Math.max(1,Math.min(l.length+1,k||l.length+1));l.splice(k-1,0,c);l.forEach((x,i)=>x.n=i+1);
+    /* hora medida de verdade não muda; só a de quem foi colocada depois */
+    if(!c.em||(c.esq&&era!==k)){const a=l.slice(0,k-1).findLast(x=>x.em)?.em,b=l.slice(k).find(x=>x.em)?.em;c.em=a&&b?(b>a?Math.round((a+b)/2):a+1000):a?a+60000:b?b-60000:t.fim||Date.now()}
+    t.corridas=l;if(t.gps)t.n=Math.max(t.n,l.length)}
+  function por({t,vivo:v},x,k){const c=v?{id:Date.now().toString(36),...x,st:'feita',criada:0,pegou:0,esq:1}:{cat:x.cat,st:'feita',val:x.val,r:nome(x.ret),e:nome(x.ent),rb:x.ret.bairro||'',eb:x.ent.bairro||'',ra:pt(x.ret),ea:pt(x.ent),criada:0,pegou:0,esq:1};
+    t.corridas.push(c);c.n=0;const l=t.corridas.filter(y=>y!==c);l.forEach((y,i)=>{if(!y.n)y.n=i+1});c.n=-1;mover(t,c,k);
+    const S=dados();if(!v&&!S.turnos.includes(t)){S.turnos.push(t);S.turnos.sort((a,b)=>b.inicio-a.inicio)}salvar();aviso(`Colocada como #${c.n}.`)}
+  const depoisDeMexer=t=>{if(pagina()==='delivery')tela();else ir('dia')};
+  /* acha o turno do dia, ou cria um só com as corridas, sem tempo nem km */
+  function esquecida(data,cat){const S=dados();let t=T()?.data===data?T():null;
+    if(t)return formulario(null,{cat},{t,vivo:true});
+    t=S.turnos.filter(z=>z.data===data).sort((a,b)=>b.inicio-a.inicio)[0];
+    if(!t){const h=dia(data);h.setHours(12);const i=Math.min(+h,Date.now());t={data,inicio:i,fim:i,veh:'moto',km:0,est:0,gas:0,linha:'',corridas:[]};}
+    formulario(null,{cat},{t,vivo:false})}
 
   /* ---------- tabela de preços ---------- */
   function tabela(){
@@ -274,11 +312,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       if(folha.open){L.innerHTML=lista();arma()}aviso(`Guardado: ${b}, ${reais(x.val)}.`)});
   }
 
-  /* ---------- iFood por pino ---------- */
-  async function pinar(){const t=T();if(!t||pino())return;
-    const u=t.gps.ult,c={id:Date.now().toString(36),n:++t.n,cat:'ifood',pin:true,st:'levar',ret:{txt:'aqui',at:u?.at||null},ent:null,val:0,criada:Date.now(),pegou:Date.now(),kmIni:t.gps.km};
-    t.corridas.push(c);navigator.vibrate?.(120);salvar();tela();scrollTo(0,0);aviso('iFood começou a contar daqui.');
-    G.agora();const at=await gps(5000)||u?.at;if(at){c.ret.at=at;c.ret.txt=await ruaPerto(at)||'aqui';salvar();if(pagina()==='delivery'&&!folha.open)tela()}}
+  /* ---------- iFood por pino: não é mais oferecido; só termina ou corrige os que já existem ---------- */
   function terminarPino(){const c=pino();if(!c)return;const em=Date.now(),chegou=G.agora().then(()=>gps(5000));navigator.vibrate?.(120);folhaPino(c,em,chegou)}
   function folhaPino(c,em,chegou){
     const novo=c.st!=='feita',km=novo?kmPino(c):c.km;
@@ -314,10 +348,12 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     const S=dados();
     abrirFolha(`<h2>Comércios guardados</h2><p>É onde você retira. Escreva o nome que o app procura o endereço para você confirmar.</p>
       <form><div class="campo"><span>Nome</span><input id="l-nome" autocomplete="off" placeholder="Pizzaria do Zé" aria-label="Nome" enterkeyhint="search"><div id="l-op" class="achado lista"></div></div>
-      <div class="campo"><span>Endereço</span><div class="com-mic"><input id="l-end" autocomplete="off" placeholder="Rua e número" aria-label="Endereço" enterkeyhint="done">${Voz?`<button type="button" class="bt" id="l-mic" aria-label="Falar o endereço">${ic('mic')}</button>`:''}</div></div>
+      <div class="campo"><span>Endereço</span><div class="com-mic"><input id="l-end" autocomplete="off" placeholder="Rua e número, ou link do mapa" aria-label="Endereço" enterkeyhint="done">${Voz?`<button type="button" class="bt" id="l-mic" aria-label="Falar o endereço">${ic('mic')}</button>`:''}</div><button type="button" class="link aqui" id="l-aqui">${ic('mira')}Estou nele agora</button></div>
       <button class="bt faixa">Guardar comércio</button></form>
       <div style="margin-top:14px">${[...S.comercios].sort((a,b)=>a.nome.localeCompare(b.nome)).map(c=>`<div class="loja"><button type="button" data-l="${esc(c.nome)}"><strong>${esc(c.nome)}</strong><small>${esc(c.end)}${c.bairro&&!c.end.includes(c.bairro)?', '+esc(c.bairro):''}</small></button><button type="button" class="redondo" data-x="${esc(c.nome)}" aria-label="Tirar ${esc(c.nome)}">${ic('x')}</button></div>`).join('')||''}</div>
       <div class="passos" style="margin-top:14px"><button type="button" class="bt" data-f="ok">Fechar</button></div>`);
+    $('#l-aqui').onclick=async()=>{const n=$('#l-nome').value.trim();if(!n){aviso('Escreva o nome do comércio primeiro.');return $('#l-nome').focus()}
+      aviso('Vendo onde você está.');const at=await onde()||await gps(3000);if(!at)return aviso('Não consegui a localização. Libere ela para este site nas permissões do Chrome.');const p=await doPonto(at);guardaLoja(n,p.txt,at,p.bairro);folha.close();aviso(`${n} guardado: ${p.txt}.`);lojas()};
     if(Voz)$('#l-mic').onclick=()=>ouvir('Onde fica?','Rua, número e bairro.',t=>$('#l-end').value=t);
     const ln=$('#l-nome');ln.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ln.blur()}};
     ln.onchange=async()=>{const t=ln.value.trim(),cx=$('#l-op');cx.innerHTML='';if(t.length<3||$('#l-end').value.trim())return;
@@ -330,7 +366,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     folha.querySelector('form').onsubmit=async e=>{e.preventDefault();const n=$('#l-nome').value.trim(),t=$('#l-end').value.trim();if(!n)return $('#l-nome').focus();if(!t)return $('#l-end').focus();
       const igual=S.comercios.find(c=>c.nome.toLowerCase()===n.toLowerCase()&&c.end===t);if(igual)return aviso('Esse já está guardado.');
       folha.close();espera('Procurando o endereço');let p=await achar(t).catch(()=>null);espera();
-      if(!p?.at||p.aprox||p.duvida){const l=await lugarNoMapa(`Onde fica ${esc(n)}?`,p?.at?p.txt:t,p?.at||null);if(!l)return lojas();const base=await ruasDe(cfg().city).catch(()=>null),q=partes(l.texto);p={txt:l.texto,at:l.at,bairro:l.at?bairroDe(base,q,{at:l.at,achou:q.rua}):''}}
+      if(!p?.at||p.aprox||p.duvida){const l=await lugarNoMapa(`Onde fica ${esc(n)}?`,p?.at?p.txt:/^https?:/.test(t)?'':t,p?.at||null);if(!l)return lojas();const base=await ruasDe(cfg().city).catch(()=>null),q=partes(l.texto);p={txt:l.texto,at:l.at,bairro:l.at?bairroDe(base,q,{at:l.at,achou:q.rua}):''}}
       if(!p.at){aviso('Não deu para marcar o lugar. Tente de novo.');return lojas()}
       S.comercios=S.comercios.filter(c=>c.nome.toLowerCase()!==n.toLowerCase());S.comercios.unshift({nome:n,end:p.txt,at:p.at,bairro:p.bairro});salvar();aviso(`${n} guardado${p.bairro?`, ${p.bairro}`:''}.`);lojas()};
   }
@@ -338,17 +374,21 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   async function mensagem(t){
     if(!t?.trim())return aviso('Não veio nenhum texto.');
     ir('delivery');if(!T()){await comecar();if(!T())return}
-    formulario(null,lerMensagem(t,dados().comercios))}
+    formulario(null,lerLink(t)?{cat:'grupo',ent:t}:lerMensagem(t,dados().comercios))}
   async function colar(){try{const t=await navigator.clipboard.readText();folha.close();mensagem(t)}catch{aviso('O celular não deixou colar. No WhatsApp, segure a mensagem, toque em Compartilhar e escolha Entregas.')}}
 
+  /* o que rodou desde a última parada vai para a corrida desta parada; o tempo começa quando ela foi aceita */
+  function medir(c){const t=T(),agora=Date.now(),de=Math.max(t.marca?.t||t.inicio,c.criada||0);c.seg=Math.round((c.seg||0)+(agora-de)/1000);const antes=t.marca?.km||0;t.marca={t:agora,km:Math.max(antes,t.gps.km)};
+    c.km=(c.km||0)+Math.max(0,t.gps.km-antes);const visto=t.marca.km;
+    G.agora().then(()=>{if(T()!==t)return;const mais=t.gps.km-visto;if(mais>0&&mais<3&&t.marca.t===agora){c.km+=mais;t.marca.km=t.gps.km;salvar()}})}
   const acoes={
-    'dl-comecar':comecar,'dl-parar':encerrar,'dl-tabela':tabela,'dl-lojas':lojas,'dl-pin':pinar,'dl-pin-fim':terminarPino,'dl-colar':colar,'dl-falar':falar,'dl-digitar'(){formulario(null)},
+    'dl-comecar':comecar,'dl-parar':encerrar,'dl-tabela':tabela,'dl-lojas':lojas,'dl-faltou'(){esquecida(iso(),dados().ultCat)},'dl-pin-fim':terminarPino,'dl-colar':colar,'dl-falar':falar,'dl-digitar'(){formulario(null)},
     
     'dl-abrir'(b){const c=T()?.corridas.find(c=>c.id===b.dataset.id);if(c)c.pin?c.st==='feita'?folhaPino(c):terminarPino():formulario(c)},
-    'dl-feito'(b){const t=T(),k=b.dataset.k,c=corrida(k);if(!c||t.ordem[0]!==k)return;G.agora();
+    'dl-feito'(b){const t=T(),k=b.dataset.k,c=corrida(k);if(!c||t.ordem[0]!==k)return;medir(c);
       if(ehRet(k)){c.st='levar';c.pegou=Date.now()}else{c.st='feita';c.em=Date.now()}
       navigator.vibrate?.(120);if(t.fixa===k)delete t.fixa;t.ordem.shift();delete t.trechos[k];salvar();tela();scrollTo(0,0);if(ehRet(k)&&c.ent.prec==='bairro')perguntaEndereco(c);
       if(!t.trechos[t.ordem[0]]&&ponto(t.ordem[0]||'')?.at)planejar(true)}
   };
-    return{tela,vivo,guia,acoes,planejar,mensagem,turnos};
+    return{tela,vivo,guia,acoes,planejar,mensagem,turnos,esquecida,mover,campoPosicao,ligaPosicao};
 }

@@ -371,8 +371,6 @@ dialog.ouve{background:var(--asfalto);color:#fff}dialog.ouve p{font-size:20px;mi
 /* iFood por pino, médias e comércios */
 .pinando{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#c3161c;color:#fff;border-radius:12px;padding:10px 10px 10px 16px;margin-bottom:12px}
 .pinando strong,.pinando span{display:block}.pinando .bt{width:auto;min-height:46px;padding:10px 16px 6px;color:#c3161c;box-shadow:none}
-.agir.com-pin{grid-template-columns:1fr auto auto}.agir.com-pin .bt{font-size:16px;padding-left:10px;padding-right:10px}
-.agir.com-pin .pin{width:78px;background:var(--c);color:#fff;box-shadow:none}
 .medias{margin-bottom:20px}.medias .placar-dl{margin-bottom:8px}.medias .apoio{font-size:14px}
 .falta .rua{text-decoration:none;color:inherit}
 .com-mic .grande{height:66px;font-size:32px;font-weight:800}
@@ -422,3 +420,9 @@ body:has(.pg.on .veloc.solto) #radar{top:calc(108px + env(safe-area-inset-top,0p
 .turno{padding:0 0 12px}.turno+.turno{border-top:1px solid var(--linha);padding-top:12px}
 .num.dgrupo,.pino.dgrupo{background:#5a3a9c}.num.difood,.pino.difood{background:#c3161c}
 .par .lado.aviso{color:#8a5300}
+
+/* número da entrega e atalhos do endereço */
+.passo{display:grid;grid-template-columns:58px 1fr 58px;gap:8px}.passo .bt{padding:0;font-size:26px;min-height:52px}.passo input{text-align:center;font-size:22px;font-weight:800}
+.link.aqui{display:flex;align-items:center;gap:7px;padding:9px 0 3px;min-height:40px;font-size:15px}.link.aqui .ic{width:18px;height:18px;margin-top:-3px}
+button.par{width:100%}button.par:disabled{color:inherit}
+.campo .grande{height:66px;font-size:32px;font-weight:800}
