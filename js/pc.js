@@ -7,7 +7,7 @@ export function criarPC({$,ic,esc,dias,abrir,cor}){
   document.body.classList.add('pc');
   let aba='lista',per='mes',tipo='',busca='',ordem='quando',desce=true;
   const main=$('main');
-  main.insertAdjacentHTML('afterbegin',`<header id="pc-topo"><img src="icons/192.png" alt=""><div><h1>Minhas Entregas</h1><p id="pc-de"></p></div><nav role="group" aria-label="O que ver">${[['dia','Dia e rota'],['lista','Todas as entregas'],['bairros','Bairros']].map(([k,t])=>`<button data-aba="${k}">${t}</button>`).join('')}</nav><label class="bt faixa">${ic('baixar')}Abrir cópia do celular<input type="file" id="pc-arq" accept=".txt,.json,text/plain,application/json"></label></header>`);
+  main.insertAdjacentHTML('afterbegin',`<header id="pc-topo"><img src="icons/192.png" alt=""><div><h1>Minhas Entregas</h1><p id="pc-de"></p></div><nav role="group" aria-label="O que ver">${[['dia','Dia e rota'],['lista','Todas as entregas'],['bairros','Bairros']].map(([k,t])=>`<button data-aba="${k}">${t}</button>`).join('')}</nav><label class="bt faixa">${ic('baixar')}Abrir cópia do celular<input type="file" id="pc-arq" accept=".txt,.json,text/plain,application/json"></label><button id="pc-sair" data-act="sair">Sair</button></header>`);
   main.insertAdjacentHTML('beforeend','<section id="pc-lista"></section><section id="pc-vazio"></section>');
   $('#pc-arq').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)abrir(f)};
   addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('soltando')});

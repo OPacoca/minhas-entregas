@@ -432,7 +432,7 @@ button.par{width:100%}button.par:disabled{color:inherit}
 /* ---------- computador: só ver e analisar ---------- */
 #pc-topo,#pc-lista,#pc-vazio{display:none}
 body.pc{overflow:hidden}
-.pc .barra,.pc #login,.pc #fecha-teclado,.pc #pg-dia .cab,.pc #radar{display:none!important}
+.pc .barra,.pc #fecha-teclado,.pc #pg-dia .cab,.pc #radar{display:none!important}
 .pc main{display:grid;grid-template:76px minmax(0,1fr)/440px minmax(0,1fr);height:100vh}
 .pc #pc-topo{display:flex;grid-column:1/-1;align-items:center;gap:16px;padding:0 24px;background:var(--placa);color:#fff}
 #pc-topo img{width:46px;height:46px;border-radius:11px}#pc-topo h1{font-size:23px}#pc-topo p{font-size:14px;color:#d3e0ff}
@@ -465,3 +465,9 @@ body.soltando::after{content:"Solte o arquivo aqui";position:fixed;inset:14px;z-
 #pc-lista .aviso{color:#8a5300}
 .trilha{width:34%;vertical-align:middle!important}.trilha i{display:block;height:12px;border-radius:3px;background:var(--placa)}
 .pc .troca.tres{grid-template-columns:repeat(4,1fr)}
+
+/* entrar e criar conta */
+#l-ou{display:flex;align-items:center;gap:14px;margin:22px 0 14px!important;font-size:15px}#l-ou::before,#l-ou::after{content:"";flex:1;height:1px;background:#ffffff4d}
+#l-troca{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}#l-ou[hidden]+#l-troca{margin-top:14px}
+#login #l-esqueci{display:block;margin:4px auto 0;text-align:center}
+#pc-sair{border:0;background:none;color:#fff;font-weight:700;padding:12px 6px 9px}.pc.pc-sem #pc-sair{margin-left:0}

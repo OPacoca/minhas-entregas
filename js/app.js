@@ -749,20 +749,30 @@ document.addEventListener('click',e=>{const p=e.target.closest('[data-pg]');if(p
 
 /* ---------- login: trava simples, só deste celular ---------- */
 const resumo=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-function trancar(){
-  const tem=localStorage.getItem(LOGIN);
-  $('#l-sub').textContent=tem?'Entre para ver suas entregas.':'Crie seu usuário e uma senha para este celular.';
-  $('#l-ok').textContent=tem?'Entrar':'Criar e entrar';$('#l-de-novo').hidden=!!tem;$('#l-de-novo').style.display=tem?'none':'';$('#l-esqueci').style.display=tem?'':'none';
-  $('#l-pass').value=$('#l-pass2').value='';$('#l-erro').textContent='';
-  $('#login').classList.toggle('on',!(tem&&+localStorage.getItem(SESSAO)>Date.now()));
+/* abre sempre em Entrar; Criar conta fica embaixo */
+let criando=false;
+function telaLogin(){
+  $('#l-tit').textContent=criando?'Criar conta':'Minhas Entregas';
+  $('#l-sub').textContent=criando?'Escolha um usuário e uma senha. A conta vale neste aparelho.':'Entre para ver suas entregas.';
+  $('#l-ok').textContent=criando?'Criar conta e entrar':'Entrar';$('#l-de-novo').hidden=!criando;$('#l-esqueci').hidden=criando;
+  $('#l-troca').textContent=criando?'Já tenho conta, entrar':'Criar conta';$('#l-ou').hidden=criando;
+  $('#l-pass').autocomplete=criando?'new-password':'current-password';$('#l-pass').value=$('#l-pass2').value='';$('#l-erro').textContent='';
 }
+function trancar(){
+  criando=false;telaLogin();
+  $('#login').classList.toggle('on',!(localStorage.getItem(LOGIN)&&+localStorage.getItem(SESSAO)>Date.now()));
+}
+$('#l-troca').onclick=()=>{
+  if(!criando&&localStorage.getItem(LOGIN))return $('#l-erro').textContent='Este aparelho já tem uma conta. Entre com ela, ou toque em Esqueci a senha.';
+  criando=!criando;telaLogin();$('#login').scrollTop=0;$('#l-user').focus()};
 $('#login form').onsubmit=async e=>{e.preventDefault();const u=$('#l-user').value.trim(),s=$('#l-pass').value,tem=localStorage.getItem(LOGIN),erro=t=>$('#l-erro').textContent=t;
-  if(!u)return erro('Preencha o usuário.');if(s.length<4)return erro('A senha precisa de 4 caracteres ou mais.');
+  if(!u)return erro('Preencha o usuário.');if(s.length<4)return erro(criando?'A senha precisa de 4 caracteres ou mais.':'Preencha a senha, com 4 caracteres ou mais.');
+  if(criando&&s!==$('#l-pass2').value)return erro('As duas senhas estão diferentes.');
+  if(!criando&&!tem)return erro('Este aparelho ainda não tem conta. Toque em Criar conta.');
   const h=await resumo(u.toLowerCase()+':'+s);
-  if(!tem){if(s!==$('#l-pass2').value)return erro('As duas senhas estão diferentes.');localStorage.setItem(LOGIN,h)}
-  else if(h!==tem)return erro('Usuário ou senha não conferem.');
+  if(criando)localStorage.setItem(LOGIN,h);else if(h!==tem)return erro('Usuário ou senha não conferem.');
   localStorage.setItem(SESSAO,Date.now()+30*864e5);trancar()};
-$('#l-esqueci').onclick=async()=>{if(await perguntar('Apagar tudo e recomeçar?','A senha fica só neste celular e não dá para recuperar. Para criar outra, o app apaga entregas, ganhos e ajustes daqui.','Apagar tudo',true)){[CHAVE,LOGIN,SESSAO].forEach(k=>localStorage.removeItem(k));location.reload()}};
+$('#l-esqueci').onclick=async()=>{if(await perguntar('Apagar tudo e recomeçar?','A senha fica só neste aparelho e não dá para recuperar. Para criar outra, o app apaga entregas, ganhos e ajustes daqui.','Apagar tudo',true)){[CHAVE,LOGIN,SESSAO].forEach(k=>localStorage.removeItem(k));location.reload()}};
 
 /* ---------- delivery ---------- */
 const D=criarDelivery({S:()=>S,$,ic,esc,salvar,aviso,espera,folha,abrirFolha,perguntar,gps,porKm,comCidade,lugarNoMapa,Voz,pagina:()=>pagina,ir,ligarGravador:()=>ligarGravador(),apaga:()=>apaga(),painelNav:()=>painelNav(),mascara});
@@ -874,7 +884,7 @@ if(ehPC){
   document.querySelector('[data-aba=dia]').addEventListener('click',()=>{const l=todosJuntos();if(l.length){diaAberto=l.some(x=>x.date===diaAberto)?diaAberto:l[0].date;ir('dia')}});
 }
 function iniciaPC(){if(pc.mostra()){telaGanhos();if(pc.qual()==='dia'){diaAberto=todosJuntos()[0].date;ir('dia')}}}
-if(ehPC){history.replaceState(null,'');iniciaPC()}else{
+if(ehPC){history.replaceState(null,'');trancar();iniciaPC()}else{
 mascara(document);trancar();preencher();history.replaceState(null,'');ir('pacotes');if(S.run?.saiu||S.turno){ir(S.run?.saiu?'rota':'delivery');ligarGravador();G.agora()}}
 /* texto que veio de fora: Compartilhar do WhatsApp ou outro app abrindo ?corrida= */
 {const q=new URLSearchParams(location.search),t=q.get('corrida')||q.get('texto');if(t&&!ehPC){history.replaceState(history.state,'',location.pathname);
