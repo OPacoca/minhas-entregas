@@ -3,7 +3,7 @@
    turno: {data, inicio, veh, n, gps, corridas:[{id,n,cat,ret,ent,val,st:'ir|levar|feita',criada,pegou,em}], ordem:[k], trechos:{k:{km,seg,pts}}, fixa}
    iFood por pino (c.pin): começa onde a pessoa pegou, termina onde entregou, sem endereço; guarda km e pede o valor no fim.
    ponto (ret e ent): {txt, end, at, bairro, prec, aprox}; k = id+'r' (retirar) ou id+'e' (entregar) */
-import{reais,virgula,numero,iso,porExtenso,dia,tempo,hora,quilometros,soma,partes,separaComplemento,medias,codifica}from'./contas.js';
+import{diaDeTrabalho,reais,virgula,numero,iso,porExtenso,dia,tempo,hora,quilometros,soma,partes,separaComplemento,medias,codifica}from'./contas.js';
 import*as R from'./rotas.js';
 import*as G from'./gravador.js';
 import{mostrar}from'./mapa.js';
@@ -94,7 +94,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   async function comecar(){
     const S=dados();if(S.run?.saiu)return aviso('Encerre a rota de pacotes antes de começar o Delivery.');
     if(!navigator.geolocation)return aviso('Este navegador não tem GPS. Abra no Chrome.');
-    S.turno={data:iso(),inicio:Date.now(),veh:'moto',n:0,gps:G.novaTrilha(),corridas:[],ordem:[],trechos:{}};
+    S.turno={data:diaDeTrabalho(),inicio:Date.now(),veh:'moto',n:0,gps:G.novaTrilha(),corridas:[],ordem:[],trechos:{}};
     salvar();ligarGravador();tela();
     if(!await gps(0)&&T())aviso('Sem localização não dá para contar os km. Libere ela para este site nas permissões do Chrome.');
   }
@@ -401,7 +401,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   const acoes={
     async 'dl-chegou'(b){const x=dados().chegou.find(x=>x.id===b.dataset.id);if(!x)return;if(!T()){await comecar();if(!T())return}formulario(null,{cat:x.cat,ret:x.ret,ent:x.ent,val:x.val,chegou:x.id})},
     'dl-chegou-x'(b){const S=dados();S.chegou=S.chegou.filter(x=>x.id!==b.dataset.id);salvar();const y=scrollY;tela();scrollTo(0,y);aviso('Corrida descartada.')},
-    'dl-comecar':comecar,'dl-parar':encerrar,'dl-tabela':tabela,'dl-lojas':lojas,'dl-faltou'(){esquecida(iso(),dados().ultCat)},'dl-pin-fim':terminarPino,'dl-colar':colar,'dl-falar':falar,'dl-digitar'(){formulario(null)},
+    'dl-comecar':comecar,'dl-parar':encerrar,'dl-tabela':tabela,'dl-lojas':lojas,'dl-faltou'(){esquecida(T()?.data||diaDeTrabalho(),dados().ultCat)},'dl-pin-fim':terminarPino,'dl-colar':colar,'dl-falar':falar,'dl-digitar'(){formulario(null)},
     
     'dl-abrir'(b){const c=T()?.corridas.find(c=>c.id===b.dataset.id);if(c)c.pin?c.st==='feita'?folhaPino(c):terminarPino():formulario(c)},
     'dl-feito'(b){const t=T(),k=b.dataset.k,c=corrida(k);if(!c||t.ordem[0]!==k)return;medir(c);
