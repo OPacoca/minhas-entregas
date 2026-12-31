@@ -449,7 +449,7 @@ body.pc{overflow:hidden}
 .pc.pc-sem #pc-vazio{display:block;grid-column:1/-1;margin:9vh auto 0;max-width:640px;padding:34px 40px;border:3px dashed #9fb0c6;border-radius:18px;font-size:19px;line-height:1.5;height:max-content}
 #pc-vazio h2{font-size:28px;margin-bottom:14px}#pc-vazio li{margin-bottom:12px}
 /* nada de editar no computador */
-.pc :is([data-act^=faltou],[data-act^=apagar],[data-act=recebi],[data-act=desfaz]),.pc #pg-dia .recado{display:none!important}
+.pc :is([data-act^=faltou],[data-act^=apagar],[data-act=recebi],[data-act=desfaz],[data-act=muda-data]),.pc #pg-dia .recado{display:none!important}
 .pc :is([data-act=editar-parada],[data-act=valor-corrida]){pointer-events:none}
 .pc-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.pc-cab h2{font-size:26px}.pc-cab .bt{width:auto;min-height:44px;font-size:15px}
 .pc-filtros{display:flex;flex-wrap:wrap;gap:4px 28px}
@@ -488,3 +488,7 @@ body.pc{overflow:hidden}
 .vem{padding:6px 18px 22px}.cai{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:14px 0;align-items:start}.cai+.cai{border-top:1px solid #e6ebf1}
 .cai>b{font-size:22px;color:var(--verde);white-space:nowrap}.cai p{margin-top:5px;font-size:15px;color:var(--apoio)}.cai .conta.sub{grid-column:1/-1;margin-top:8px}.cai .bt{grid-column:1/-1;margin-top:8px!important}
 .grupo h3{font-size:17px;margin:18px 0 10px}
+.rende thead th{line-height:1.2;vertical-align:bottom}.rende tbody th small{display:block;color:var(--apoio);font-size:13px;font-weight:500}.rende tbody td{vertical-align:middle}
+/* mudar a data de um dia guardado */
+.qual{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #e6ebf1;font-size:16px}.qual input{width:24px;height:24px;flex:none;accent-color:var(--placa)}
+.do-dia{margin:-6px 0 12px;text-align:center}

@@ -1,4 +1,4 @@
-import{reais,virgula,numero,iso,dia,porExtenso,tempo,hora,quilometros,soma,periodo,semana,faixa,partes,codifica,decodifica,gasto,separaComplemento,soComplemento,base,porNumero,encaixar,etiqueta,medias}from'./contas.js';
+import{diaDeTrabalho,reais,virgula,numero,iso,dia,porExtenso,tempo,hora,quilometros,soma,periodo,semana,faixa,partes,codifica,decodifica,gasto,separaComplemento,soComplemento,base,porNumero,encaixar,etiqueta,medias}from'./contas.js';
 import*as R from'./rotas.js';
 import{mostrar,enquadrar,seguir,mostrarRadares,trocaModo,aoMudarModo,modoAtual}from'./mapa.js';
 import{proxima,medir,projeta,rumoEm,rumoEntre,giro,metros}from'./navega.js';
@@ -467,21 +467,21 @@ const contaTotal=(x,det)=>`<dl class="conta">
   <div class="total"><dt>Limpo</dt><dd class="${x.limpo<0?'vermelho':'verde'}">${reais(x.limpo)}</dd></div></dl>`;
 /* quadro por km e por hora, somando tudo */
 function quadro(x){const h=x.seg/3600,okKm=x.km>.5&&x.ganhoKm>0,okH=x.seg>120&&x.ganhoSeg>0,c=(v,t)=>`<div><b>${v}</b><span>${t}</span></div>`;if(!okKm&&!okH)return'';
-  return`<div class="placar-dl">${okKm?c(reais(x.ganhoKm/x.km),'ganho por km'):''}${okH?c(reais(x.ganhoSeg/h),'ganho por hora'):''}${okKm&&x.ganhoKm===x.ganho?c(reais(x.limpo/x.km),'limpo por km'):''}${okH&&x.ganhoSeg===x.ganho?c(reais(x.limpo/h),'limpo por hora'):''}${c(quilometros(x.km),'rodados')}${x.seg>60?c(tempo(x.seg),'trabalhando'):''}</div>`}
+  return`<div class="placar-dl">${okKm?c(reais(x.ganhoKm/x.km),'média por km'):''}${okH?c(reais(x.ganhoSeg/h),'média por hora'):''}${okKm&&x.ganhoKm===x.ganho?c(reais(x.limpo/x.km),'média limpa por km'):''}${okH&&x.ganhoSeg===x.ganho?c(reais(x.limpo/h),'média limpa por hora'):''}${c(quilometros(x.km),'rodados')}${x.seg>60?c(tempo(x.seg),'trabalhando'):''}</div>`}
 /* qual fonte rende mais */
 function rende(x){const l=rendimento(x);if(!l.some(y=>y.porKm))return'';const m=l.length>1?Math.max(...l.map(y=>y.porKm)):0,fora=soma(l,y=>y.fora);
-  return`<div class="sec"><h2>O que rendeu mais</h2></div><table class="rende"><thead><tr><th></th><th>Distância</th><th>Por km</th><th>Cada</th></tr></thead><tbody>${l.map(y=>`<tr class="${y.porKm===m&&m?'campeao':''}"><th>${y.nome}</th><td>${y.km?quilometros(y.km):'–'}</td><td>${y.porKm?reais(y.porKm):'–'}</td><td>${reais(y.media)}</td></tr>`).join('')}</tbody></table><p class="apoio" style="margin-bottom:18px">${l.some(y=>y.dl)?'No Delivery, a distância é só da retirada até a entrega.':''}${l.some(y=>!y.dl)?' Nos pacotes, é a rota inteira.':''}${fora?` ${plural(fora,'corrida ficou','corridas ficaram')} de fora, sem os dois endereços no mapa.`:''}</p>`}
+  return`<div class="sec"><h2>O que rendeu mais</h2></div><table class="rende"><thead><tr><th></th><th>Distância</th><th>Média<br>por km</th><th>Média<br>de cada</th></tr></thead><tbody>${l.map(y=>`<tr class="${y.porKm===m&&m?'campeao':''}"><th>${y.nome}<small>${y.dl?plural(y.n,'corrida','corridas'):plural(y.n,'entregue','entregues')}</small></th><td>${y.km?quilometros(y.km):'–'}</td><td>${y.porKm?reais(y.porKm):'–'}</td><td>${reais(y.media)}</td></tr>`).join('')}</tbody></table><p class="apoio" style="margin-bottom:18px">${l.some(y=>y.dl)?'No Delivery, a distância é só da retirada até a entrega.':''}${l.some(y=>!y.dl)?' Nos pacotes, é a rota inteira.':''}${fora?` ${plural(fora,'corrida ficou','corridas ficaram')} de fora, sem os dois endereços no mapa.`:''}</p>`}
 const secao=(tit,lado,html)=>`<details class="secao" open><summary><h2>${tit}</h2><span>${lado}</span></summary>${html}</details>`;
 function telaDia(soConta){
   const x0=todosJuntos().find(x=>x.date===diaAberto),el=$('#dia-txt');if(!x0)return ir('ganhos');
   const x=Object.assign(somaDias([x0]),{date:x0.date,p:x0.p,ts:x0.ts,aberto:x0.aberto}),d=x0.p,y=scrollY,ini=Math.min(...(d?.rotas||[]).map(r=>r.inicio).filter(Boolean),...x.ts.map(t=>t.inicio)),fim=Math.max(...(d?.rotas||[]).map(r=>r.fim||0),...x.ts.map(t=>t.fim));
   const pg=d?.n?periodo(d.date,S.cfg):null;
-  el.innerHTML=`<div class="topo"><div><h1>${porExtenso(x.date)}</h1><p class="apoio">${dia(x.date).toLocaleDateString('pt-BR',{weekday:'long'})}${x.aberto?', em andamento':isFinite(ini)&&fim>ini?`, das ${hora(ini)} às ${hora(fim)}`:''}</p></div><div><div class="soma ${x.limpo<0?'vermelho':'verde'}">${reais(x.limpo)}</div><p class="apoio" style="text-align:right">limpo</p></div></div>
+  el.innerHTML=`<div class="topo"><div><h1>${nomeDia(x.date)}</h1><p class="apoio">${dia(x.date).toLocaleDateString('pt-BR',{weekday:'long'})}${x.aberto?', em andamento':isFinite(ini)&&fim>ini?`, das ${hora(ini)} às ${hora(fim)}`:''}</p></div><div><div class="soma ${x.limpo<0?'vermelho':'verde'}">${reais(x.limpo)}</div><p class="apoio" style="text-align:right">limpo</p></div></div>
   ${contaTotal(x,true)}${quadro(x)}${rende(x)}
   ${d?secao('Rota de pacotes',reais(d.earned),detalhePacotes(d,pg)):''}
   ${['grupo','ifood'].map(k=>x[k].length?secao(k==='grupo'?'Delivery do grupo':'Delivery do iFood',reais(k==='grupo'?x.gG:x.gI),detalheDl(k,x)):'').join('')}
   ${x.ts.length?secao(x.ts.length===1?'Turno do Delivery':'Turnos do Delivery',tempo(x.segD),x.ts.map(t=>{const g=soma(t.corridas,c=>c.val);return`<div class="turno"><p><strong>Das ${hora(t.inicio)} às ${t.aberto?'agora':hora(t.fim)}</strong></p><p>${tempo((t.fim-t.inicio)/1000)}, ${quilometros(t.km)}, ${plural(t.corridas.length,'corrida','corridas')}. Ganho ${reais(g)}, combustível ${reais(t.gas)}, <strong>limpo ${reais(g-t.gas)}</strong>.</p>${t.est>.1?`<p class="apoio">${quilometros(t.est)} foram completados pelo mapa, com o app em segundo plano.</p>`:''}${t.aberto?'':`<button class="link vermelho" data-act="apagar-turno" data-i="${t.inicio}">Apagar este turno</button>`}</div>`}).join('')):''}`;
-  el.insertAdjacentHTML('beforeend','<button class="bt" data-act="faltou-dia" style="margin-top:8px">Lançar algo que faltou neste dia</button>');
+  el.insertAdjacentHTML('beforeend','<button class="bt" data-act="faltou-dia" style="margin-top:8px">Lançar algo que faltou neste dia</button><button class="link" data-act="muda-data">A data está errada? Mudar</button>');
   if(soConta)return scrollTo(0,y);
   const rotas=d?.rotas||[],lp=rotas.flatMap(r=>r.linha).map(decodifica).filter(l=>l.length>1),ld=x.ts.filter(t=>t.linha).map(t=>decodifica(t.linha)).filter(l=>l.length>1),cx=$('#dia-mapa');cx.hidden=!(lp.length+ld.length);
   if(lp.length+ld.length){cx.append($('#mapa'));$('#curva').hidden=$('#modo-mapa').hidden=true;
@@ -512,7 +512,7 @@ function detalhePacotes(d,pg){
 function detalheDl(k,x){
   const l=x[k].slice().sort((a,b)=>(a.n||0)-(b.n||0)||a.em-b.em),g=soma(l,c=>c.val),ab=l.filter(c=>temAB(c)&&c.val),km=soma(ab,c=>c.ab),falta=l.filter(c=>!c.val).length,cai=S.cfg[k==='ifood'?'payIfood':'payGrupo'],pg=+cai?semana(x.date,cai):null;
   return`<dl class="conta"><div><dt>${plural(l.length,'corrida','corridas')}</dt><dd>${reais(g)}</dd></div><div><dt>Média por corrida</dt><dd>${reais(g/(l.length-falta||1))}</dd></div>
-    ${km?`<div><dt>Distância, da retirada até a entrega</dt><dd>${quilometros(km)}</dd></div><div><dt>Ganho por km</dt><dd>${reais(soma(ab,c=>c.val)/km)}</dd></div>`:''}</dl>
+    ${km?`<div><dt>Distância, da retirada até a entrega</dt><dd>${quilometros(km)}</dd></div><div><dt>Média por km</dt><dd>${reais(soma(ab,c=>c.val)/km)}</dd></div>`:''}</dl>
   <p class="compara">${pg?`Esse dinheiro cai na <strong>${diaSemana(pg.paga).toLowerCase()}, ${porExtenso(pg.paga)}</strong>${S.pagos[k+':'+pg.de]?', e você já marcou que recebeu':''}.`:'Pago na hora, no Pix ou em dinheiro.'}</p>
   ${falta?`<div class="recado">${plural(falta,'corrida está','corridas estão')} sem valor. Toque nela para colocar.</div>`:''}
   <ol class="paradas">${l.map((c,i)=>{const t=x.ts.find(t=>t.corridas.includes(c)),z=t.corridas.indexOf(c);return`<li><span class="num d${k}">#${c.n||i+1}</span><button class="par" data-act="valor-corrida" data-t="${t.inicio}" data-i="${z}"><span>${c.pin?`<span class="rua">${esc(c.e||'Corrida do iFood')}</span>${c.r&&c.r!=='aqui'?`<small>Pegou em ${esc(c.r)}</small>`:''}`:`${c.r?`<small>De ${esc(c.r)}${c.rb&&!c.r.includes(c.rb)?`, ${esc(c.rb)}`:''}</small>`:''}<span class="rua">${esc(c.e||(k==='ifood'?'Corrida do iFood':'Corrida do grupo'))}</span>${c.eb&&!c.e.includes(c.eb)?`<small>${esc(c.eb)}</small>`:''}`}
@@ -582,9 +582,24 @@ function faltou(data,tipo){diaAberto=data;if(tipo!=='pacote')return D.esquecida(
 
 /* ---------- ganhos ---------- */
 const diaSemana=s=>{const t=dia(s).toLocaleDateString('pt-BR',{weekday:'long'}).split('-')[0];return t[0].toUpperCase()+t.slice(1)};
+const nomeDia=s=>{const h=dia(diaDeTrabalho()),n=Math.round((h-dia(s))/864e5);return(n===0?'Hoje, ':n===1?'Ontem, ':'')+porExtenso(s)};
+/* app aberto de um dia para o outro: "hoje" muda sozinho */
+let diaTela=diaDeTrabalho();
+function virouDia(){if(document.hidden||diaDeTrabalho()===diaTela||document.querySelector('dialog[open]')||document.activeElement?.matches?.('input,textarea,select'))return;diaTela=diaDeTrabalho();if(ehPC)iniciaPC(true);else if(['ganhos','dia','delivery'].includes(pagina))desenhar()}
+setInterval(virouDia,30000);document.addEventListener('visibilitychange',virouDia);addEventListener('pageshow',virouDia);addEventListener('focus',virouDia);
+/* data errada: leva os pacotes e os turnos escolhidos para outro dia */
+function folhaData(de){
+  const d=S.days.find(x=>x.date===de),l=[...(d?[{t:`Pacotes, ${plural(d.n,'entrega','entregas')}`,v:n=>{const k=S.days.find(x=>x.date===n&&x!==d);S.days=S.days.filter(x=>x!==d&&x!==k);S.days.push({...(k?juntar(k,d):d),date:n});S.days.sort((a,b)=>b.date.localeCompare(a.date))}}]:[]),
+    ...(S.run?.saiu&&S.run.data===de?[{t:'Rota de pacotes em andamento',v:n=>S.run.data=n}]:[]),
+    ...(S.turno?.data===de?[{t:'Delivery em andamento',v:n=>S.turno.data=n}]:[]),
+    ...S.turnos.filter(t=>t.data===de).map(t=>({t:`Delivery das ${hora(t.inicio)} às ${hora(t.fim)}, ${plural(t.corridas.length,'corrida','corridas')}`,v:n=>t.data=n}))];
+  if(!l.length)return;const on=dia(de);on.setDate(on.getDate()-1);
+  abrirFolha(`<h2>Mudar a data</h2><p>Está em <strong>${nomeDia(de)}</strong>. De que dia é de verdade?</p><form><label class="campo"><span>Dia certo</span><input type="date" id="m-dia" value="${iso(on)}" max="${iso()}"></label>${l.length>1?'<p style="margin-top:14px"><strong>O que muda de dia?</strong></p>':''}${l.map((x,k)=>`<label class="qual" ${l.length>1?'':'hidden'}><input type="checkbox" data-k="${k}" checked><span>${x.t}</span></label>`).join('')}<div class="passos"><button class="bt faixa">Mudar a data</button></div></form>`);
+  folha.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('#m-dia').value,q=[...folha.querySelectorAll('[data-k]:checked')];if(!n||n>iso())return aviso('Escolha o dia, até hoje.');if(n===de)return aviso('Esse já é o dia de agora. Escolha outro.');if(!q.length)return aviso('Marque o que muda de dia.');
+    q.forEach(c=>l[c.dataset.k].v(n));salvar();folha.close();diaAberto=n;telaDia();aviso(`Mudou para ${porExtenso(n)}.`)}}
 let mostraDias=30,perGanho=ehPC?'mes':'hoje';
 function telaGanhos(){
-  const hoje=iso(),dias=todosOsDias();
+  const hoje=diaDeTrabalho(),real=iso(),dias=todosOsDias();diaTela=hoje;
   /* tudo o que ainda vai cair: pacotes por período, Delivery por semana quando não é pago na hora */
   const lotes={},lote=(k,fonte,p)=>lotes[k]??={k,fonte,...p,v:0,n:0,l:[]};
   dias.forEach(d=>{const q=periodo(d.date,S.cfg),p=lote(q.de,'pacotes',q);p.v+=d.earned;p.n+=d.n;p.l.push(...(d.list||[]))});
@@ -593,25 +608,25 @@ function telaGanhos(){
   const NF={pacotes:['Pacotes','#143d9b'],ifood:['iFood','#c3161c'],grupo:['Grupo','#5a3a9c']},etF=p=>`<span class="empresa" style="--c:${NF[p.fonte][1]}">${NF[p.fonte][0]}</span>`,qtd=p=>p.fonte==='pacotes'?plural(p.n,'entrega','entregas'):plural(p.n,'corrida','corridas');
   const todos=Object.values(lotes).filter(p=>p.v>0).sort((a,b)=>a.paga.localeCompare(b.paga)),chega=todos.filter(p=>!S.pagos[p.k]),pagos=todos.filter(p=>S.pagos[p.k]).reverse();
   const emp=p=>porEmpresa((p.l||[]).filter(i=>!i.falhou));
-  const quando=p=>{const n=Math.round((dia(p.paga)-dia(hoje))/864e5);return n===0?'cai hoje':n===1?'cai amanhã':n>1?`em ${n} dias`:n===-1?'era ontem':`há ${-n} dias`};
-  const receber=p=>p.v&&p.paga<=hoje,naHora=+S.cfg.payGrupo?0:soma(juntos.filter(x=>x.date.startsWith(hoje.slice(0,7))),x=>x.gG);
+  const quando=p=>{const n=Math.round((dia(p.paga)-dia(real))/864e5);return n===0?'cai hoje':n===1?'cai amanhã':n>1?`em ${n} dias`:n===-1?'era ontem':`há ${-n} dias`};
+  const receber=p=>p.v&&p.paga<=real,naHora=+S.cfg.payGrupo?0:soma(juntos.filter(x=>x.date.startsWith(hoje.slice(0,7))),x=>x.gG);
   const pagamentos=`<div class="sec"><h2>Próximos pagamentos</h2>${chega.length?`<span>${reais(soma(chega,p=>p.v))}</span>`:''}</div>
-  ${chega.length?`<section class="holerite vem">${chega.map(p=>`<div class="cai"><div><strong class="${p.paga<hoje?'vermelho':''}">${diaSemana(p.paga)}, ${porExtenso(p.paga)}</strong> <small class="${p.paga<hoje?'vermelho':'apoio'}">${quando(p)}</small><p>${emp(p).length===1&&temNome(emp(p)[0][0])?selo(emp(p)[0][0]):etF(p)} ${qtd(p)}<br>de ${faixa(p)}</p></div><b>${reais(p.v)}</b>${emp(p).length>1?`<dl class="conta sub">${divisao(p.l)}</dl>`:''}${receber(p)?`<button class="bt verdao" data-act="recebi" data-p="${p.k}">${ic('ok')}Já recebi</button>`:''}</div>`).join('')}</section>`:'<p class="apoio" style="margin-bottom:14px">Nada para receber por enquanto.</p>'}
+  ${chega.length?`<section class="holerite vem">${chega.map(p=>`<div class="cai"><div><strong class="${p.paga<real?'vermelho':''}">${diaSemana(p.paga)}, ${porExtenso(p.paga)}</strong> <small class="${p.paga<real?'vermelho':'apoio'}">${quando(p)}</small><p>${emp(p).length===1&&temNome(emp(p)[0][0])?selo(emp(p)[0][0]):etF(p)} ${qtd(p)}<br>de ${faixa(p)}</p></div><b>${reais(p.v)}</b>${emp(p).length>1?`<dl class="conta sub">${divisao(p.l)}</dl>`:''}${receber(p)?`<button class="bt verdao" data-act="recebi" data-p="${p.k}">${ic('ok')}Já recebi</button>`:''}</div>`).join('')}</section>`:'<p class="apoio" style="margin-bottom:14px">Nada para receber por enquanto.</p>'}
   ${naHora?`<p class="compara">${etF({fonte:'grupo'})} você recebe na hora, no Pix ou em dinheiro. Neste mês já foram <strong>${reais(naHora)}</strong>.</p>`:''}`;
-  const tudo=juntos,mes=hoje.slice(0,7),d6=new Date();d6.setDate(d6.getDate()-6);const sem0=iso(d6);
+  const tudo=juntos,mes=hoje.slice(0,7),d6=dia(hoje);d6.setDate(d6.getDate()-6);const sem0=iso(d6);
   const noPer={hoje:x=>x.date===hoje,semana:x=>x.date>=sem0,mes:x=>x.date.startsWith(mes),tudo:()=>true}[perGanho],per=somaDias(tudo.filter(noPer));
   const comRota=dias.filter(d=>d.date.startsWith(mes)&&d.rotas?.length),kmV=v=>soma(comRota,d=>soma(d.rotas.filter(r=>r.veh===v),r=>r.km)),usa=kmV('moto')>=kmV('carro')?'moto':'carro',outro=usa==='moto'?'carro':'moto';
   const dM=comRota.length?soma(comRota,d=>gasto(d,outro).rota-gasto(d).rota):0;
   const seMes=perGanho==='mes'&&Math.abs(dM)>=.01?`<p class="compara">Se tivesse entregado os pacotes sempre de ${outro}, sobrariam <strong class="${dM>0?'vermelho':'verde'}">${reais(Math.abs(dM))} a ${dM>0?'menos':'mais'}</strong> neste mês.</p>`:'';
-  const sem=[...Array(7)].map((_,k)=>{const x=new Date();x.setDate(x.getDate()-6+k);const s=iso(x),d=tudo.find(q=>q.date===s);return{s,p:d?.gP||0,g:d?.gG||0,i:d?.gI||0,v:d?.ganho||0,l:x.toLocaleDateString('pt-BR',{weekday:'short'}).slice(0,3)}}),max=Math.max(...sem.map(d=>d.v),1);
+  const sem=[...Array(7)].map((_,k)=>{const x=dia(hoje);x.setDate(x.getDate()-6+k);const s=iso(x),d=tudo.find(q=>q.date===s);return{s,p:d?.gP||0,g:d?.gG||0,i:d?.gI||0,v:d?.ganho||0,l:x.toLocaleDateString('pt-BR',{weekday:'short'}).slice(0,3)}}),max=Math.max(...sem.map(d=>d.v),1);
   $('#pg-ganhos').innerHTML=`<div class="topo"><h1>Ganhos</h1></div>
-  <div class="troca tres" role="group" aria-label="Período">${[['hoje','Hoje'],['semana','7 dias'],['mes','Este mês'],...(ehPC?[['tudo','Tudo']]:[])].map(([k,t])=>`<button data-act="per-ganho" data-v="${k}" aria-pressed="${perGanho===k}">${t}</button>`).join('')}</div>
-  ${per.n||per.km>.2?`${contaTotal(per)}${quadro(per)}${rende(per)}${seMes}${perGanho==='hoje'?`<button class="bt azul" data-act="dia" data-d="${hoje}" style="margin-bottom:22px">Ver o dia detalhado</button>`:''}`:`<p class="apoio" style="margin:6px 0 24px">${perGanho==='hoje'?'Nada feito hoje ainda. Quando você entregar um pacote ou fizer uma corrida, aparece aqui.':'Nada guardado neste período.'}</p>`}
+  <div class="troca tres" role="group" aria-label="Período">${[['hoje','Hoje'],['semana','7 dias'],['mes','Este mês'],...(ehPC?[['tudo','Tudo']]:[])].map(([k,t])=>`<button data-act="per-ganho" data-v="${k}" aria-pressed="${perGanho===k}">${t}</button>`).join('')}</div>${perGanho==='hoje'?`<p class="apoio do-dia">${diaSemana(hoje)}, ${porExtenso(hoje)}</p>`:''}
+  ${per.n||per.km>.2?`${contaTotal(per)}${perGanho==='hoje'?'':quadro(per)+rende(per)}${seMes}${perGanho==='hoje'?`<button class="bt azul" data-act="dia" data-d="${hoje}" style="margin-bottom:22px">Ver o dia detalhado</button>`:''}`:`<p class="apoio" style="margin:6px 0 24px">${perGanho==='hoje'?'Nada feito hoje ainda. Quando você entregar um pacote ou fizer uma corrida, aparece aqui.':'Nada guardado neste período.'}</p>`}
   ${pagamentos}
   ${tudo.length?`<div class="sec"><h2>Dia a dia</h2></div>
   <div class="semana">${sem.map(d=>`<button data-act="dia" data-d="${d.s}" ${d.v?'':'disabled'}>${d.v?`<b>${Math.round(d.v)}</b>`:''}${d.v?['i','g','p'].map(k=>d[k]?`<i class="${k}" style="height:${d[k]/max*66}%"></i>`:'').join(''):'<i class="zero"></i>'}${d.s===hoje?'hoje':d.l}</button>`).join('')}</div>
   <p class="cores"><span class="p">Pacotes</span><span class="g">Grupo</span><span class="i">iFood</span></p>
-  ${tudo.slice(0,mostraDias).map(d=>`<button class="lote" data-act="dia" data-d="${d.date}"><span><strong>${porExtenso(d.date)}</strong>${d.aberto?' <span class="apoio">em andamento</span>':''}<br><span class="apoio">${[d.nP?plural(d.nP,'pacote','pacotes'):'',d.grupo.length?d.grupo.length+' grupo':'',d.ifood.length?d.ifood.length+' iFood':''].filter(Boolean).join(', ')||quilometros(d.km)}</span><br><span class="apoio">${[d.seg>120?`${reais(d.ganho/(d.seg/3600))}/h`:'',d.km>.5?`${reais(d.ganho/d.km)}/km`:''].filter(Boolean).join(', ')}</span></span><span class="v"><span>${reais(d.ganho)}<small class="apoio">gastou ${reais(d.gasto)}</small><small class="${d.limpo<0?'vermelho':'verde'}">limpo ${reais(d.limpo)}</small></span>${ic('seta')}</span></button>`).join('')}${tudo.length>mostraDias?'<button class="link" data-act="mais-dias">Mostrar mais dias</button>':''}`:''}
+  ${tudo.slice(0,mostraDias).map(d=>`<button class="lote" data-act="dia" data-d="${d.date}"><span><strong>${nomeDia(d.date)}</strong>${d.aberto?' <span class="apoio">em andamento</span>':''}<br><span class="apoio">${[d.nP?plural(d.nP,'pacote','pacotes'):'',d.grupo.length?d.grupo.length+' grupo':'',d.ifood.length?d.ifood.length+' iFood':''].filter(Boolean).join(', ')||quilometros(d.km)}</span><br><span class="apoio">${[d.seg>120?`${reais(d.ganho/(d.seg/3600))}/h`:'',d.km>.5?`${reais(d.ganho/d.km)}/km`:''].filter(Boolean).join(', ')}</span></span><span class="v"><span>${reais(d.ganho)}<small class="apoio">gastou ${reais(d.gasto)}</small><small class="${d.limpo<0?'vermelho':'verde'}">limpo ${reais(d.limpo)}</small></span>${ic('seta')}</span></button>`).join('')}${tudo.length>mostraDias?'<button class="link" data-act="mais-dias">Mostrar mais dias</button>':''}`:''}
   <button class="link" data-act="faltou">Lançar entrega ou corrida que faltou</button>
   ${pagos.length?`<div class="sec"><h2>Já recebidos</h2></div>${pagos.slice(0,12).map(p=>`<div class="lote"><div><p class="d">${porExtenso(p.paga)} ${etF(p)}</p><p class="apoio">${faixa(p)}</p></div><div class="v">${reais(p.v)}<br><button class="link" data-act="desfaz" data-p="${p.k}">Desfazer</button></div></div>`).join('')}`:''}`;
 }
@@ -682,7 +697,7 @@ const FAZ={
   ditar(){if(!Voz)return aviso('Este navegador não tem ditado. Abra no Chrome.');if(ouvindo)pararDitado();else{ouvindo=true;escutar()}telaPacotes()},
   radar(){if(radarAtual)folhaRadar(radarAtual.r)},'marcar-radar'(){folhaRadar(null)},
   'per-ganho'(b){perGanho=b.dataset.v;const y=scrollY;telaGanhos();scrollTo(0,y)},
-  'faltou-dia'(b){b.dataset.t?faltou(diaAberto,b.dataset.t):folhaFaltou(diaAberto)},faltou(){folhaFaltou(iso())},'faltou-rota'(){folhaPacoteRota()},
+  'faltou-dia'(b){b.dataset.t?faltou(diaAberto,b.dataset.t):folhaFaltou(diaAberto)},faltou(){folhaFaltou(diaDeTrabalho())},'faltou-rota'(){folhaPacoteRota()},
   'editar-parada'(b){const d=S.days.find(d=>d.date===diaAberto),x=d?.list?.[+b.dataset.k];if(x)folhaPacoteDia(diaAberto,x)},
   'valor-corrida'(b){const t=S.turnos.find(t=>t.inicio===+b.dataset.t);if(t)folhaValorCorrida(t,+b.dataset.i);else{ir('delivery');aviso('Essa corrida é do turno aberto. Toque nela aqui para mudar.')}},
   async 'apagar-turno'(b){if(!await perguntar('Apagar este turno?','O tempo, os km e as corridas dele somem. Não dá para desfazer.','Apagar turno',true))return;S.turnos=S.turnos.filter(t=>t.inicio!==+b.dataset.i);salvar();telaDia()},
@@ -692,6 +707,7 @@ const FAZ={
   ampliar(b){const g=$('#mapa').classList.toggle('grande');b.setAttribute('aria-pressed',g);b.setAttribute('aria-label',g?'Diminuir o mapa':'Ampliar o mapa');enquadrar()},
   dia(b){diaAberto=b.dataset.d;sim={};ir('dia')},'mais-dias'(){mostraDias+=60;const y=scrollY;telaGanhos();scrollTo(0,y)},
   'sim-veh'(b){sim.veh=b.dataset.v;telaDia(true)},'sim-pick'(b){sim.pick=b.dataset.v;telaDia(true)},
+  'muda-data'(){folhaData(diaAberto)},
   async 'apagar-dia'(){const d=diaAberto;if(!await perguntar('Apagar os pacotes deste dia?',`As entregas de pacotes de ${porExtenso(d)} e os valores delas somem dos seus ganhos. Não dá para desfazer.`,'Apagar dia',true))return;S.days=S.days.filter(x=>x.date!==d);salvar();ir('ganhos');aviso('Dia apagado.')},
   'por-valor'(b){const x=S.cfg.valores[b.dataset.k],e=b.closest('.campo').querySelector('[data-valor]');e.value=virgula(x.v);e.dataset.tipo=x.n;b.parentNode.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b))},
   'outro-valor'(b){const e=b.parentNode.querySelector('[data-valor]');b.remove();e.hidden=false;e.focus()},

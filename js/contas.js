@@ -4,6 +4,8 @@ export const virgula=v=>(+v||0).toFixed(2).replace('.',',');
 export const numero=v=>{v=String(v).replace(/[^\d,.]/g,'');if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');return parseFloat(v)||0};
 export const iso=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 export const dia=s=>{const[a,m,d]=s.split('-').map(Number);return new Date(a,m-1,d)};
+/* a noite que passa da meia-noite ainda é do dia anterior, até as 4 da manhã */
+export const diaDeTrabalho=(d=new Date())=>iso(new Date(d.getTime()-4*36e5));
 export const porExtenso=s=>dia(s).toLocaleDateString('pt-BR',{day:'numeric',month:'long'});
 export const tempo=seg=>{const m=Math.round(seg/60);return m<60?`${m} min`:`${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}`};
 export const hora=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
