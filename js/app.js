@@ -150,6 +150,7 @@ function folhaEndereco(i){
     <label class="campo"><span>Endereço</span><input id="e-addr" value="${esc(i?.addr||'')}" placeholder="Rua, número, bairro" autocomplete="off"></label>
     <label class="campo"><span>Complemento</span><input id="e-comp" value="${esc(i?.comp||'')}" placeholder="Apartamento, bloco, fundos, referência" autocomplete="off"></label>
     ${campoValor(i?i.val:S.cfg.val,i?i.tipo:S.cfg.tipo)}
+    ${i&&i.st==='pend'&&S.run?.bags>1&&i.num?`<div class="campo"><span>Vai em qual bag?</span><div class="troca">${Array.from({length:S.run.bags},(_,k)=>k+1).filter(k=>k>=bagAgora()).map(k=>`<button type="button" data-bag="${k}" aria-pressed="${k===bagDe(i)}">Bag ${k}</button>`).join('')}</div></div>`:''}
     ${i&&i.st==='pend'?`<button type="button" class="bt" data-f="mapa" style="margin-bottom:20px">${ic('pino')}${i.fixo?'Mudar o ponto no mapa':'Achar no mapa'}</button>`:''}
     <div class="passos"><button class="bt faixa">${i?'Salvar entrega':'Adicionar entrega'}</button>
     ${i&&i.st!=='pend'?'<button type="button" class="bt" data-f="volta">Voltar para pendente</button>':''}
@@ -158,11 +159,12 @@ function folhaEndereco(i){
   folha.querySelector('form').onsubmit=e=>{e.preventDefault();const q=separaComplemento($('#e-addr').value.trim()),a=q.texto,v=leValor(folha);if(!a)return $('#e-addr').focus();
     if(i){if(a!==i.addr){i.addr=a;delete i.at;delete i.achou;delete i.prev;delete i.fixo;delete i.prec;delete i.duvida;if(S.run)S.run.velha=true}i.val=v.val;i.tipo=v.tipo;i.comp=[$('#e-comp').value.trim(),q.comp].filter(Boolean).join(', ')}
     salvar();folha.close();desenhar()};
+  folha.querySelectorAll('[data-bag]').forEach(b=>b.onclick=()=>{const k=+b.dataset.bag,l=destaCasa(i,pendentes());if(k===bagDe(i))return;folha.close();l.forEach(x=>x.vg=k);salvar();calcular(S.run.numerado||S.run.saiu?'ordem':'bags')});
   folha.querySelectorAll('[data-f]').forEach(b=>b.onclick=async()=>{const f=b.dataset.f,txt=$('#e-addr').value.trim();folha.close();
     if(f==='mapa'){const l=await lugarNoMapa('Achar esta entrega',txt||i.addr,txt===i.addr&&i.at&&!i.cidade&&!i.soBairro?i.at:null,true,i.fixo,i.prec,i);if(!l)return;i.addr=l.texto;i.comp=l.comp;i.val=l.val;i.tipo=l.tipo;for(const k of['prev','achou','fixo','at','duvida','soBairro','prec'])delete i[k];if(l.at)Object.assign(i,{at:l.at,exato:true,cidade:false,fixo:l.fixo,prec:l.prec});if(S.run)S.run.velha=true}
     if(f==='apaga'){S.items.splice(S.items.indexOf(i),1);if(S.run)S.run.velha=true}
     if(f==='volta'){i.st='pend';delete i.em}
-    if(f==='agora'){S.items.splice(S.items.indexOf(i),1);const k=S.items.findIndex(x=>x.st==='pend');S.items.splice(k<0?S.items.length:k,0,i);salvar();return calcular(true)}
+    if(f==='agora'){S.items.splice(S.items.indexOf(i),1);const k=S.items.findIndex(x=>x.st==='pend');S.items.splice(k<0?S.items.length:k,0,i);if(S.run.bags>1)i.vg=bagAgora();salvar();return calcular(true)}
     salvar();desenhar()});
 }
 /* valor do pacote: botões com os valores de Ajustes, ou digita outro */
@@ -185,10 +187,17 @@ async function lugar(endereco,perto,at){
   return S.lugares[k];
 }
 /* o que já rodou no plano atual, antes de refazer a rota */
+/* bags: a rota em viagens. i.vg é a bag do pacote, r.voltas[k] o caminho de volta para casa depois da bag k */
+const CASA=300; /* segundos em casa para trocar de bag */
+const bagDe=i=>i.vg||1,bagAgora=()=>S.run?.bagAt||1;
+const voltasFeitas=r=>Object.entries(r.voltas||{}).filter(([k])=>+k<(r.bagAt||1)).map(x=>x[1]);
+const voltasFalta=r=>Object.entries(r.voltas||{}).filter(([k])=>+k>=(r.bagAt||1)&&pendentes().some(i=>bagDe(i)>+k)).map(x=>x[1]);
+/* o que ainda sai nesta viagem */
+const daVez=()=>S.run?.bags>1?pendentes().filter(i=>bagDe(i)<=bagAgora()):pendentes();
 function rodado(r){
   if(!r)return{km:0,custo:0};
   const feitas=r.ordem.filter(id=>{const i=item(id);return i&&i.st!=='pend'});
-  const km=soma(feitas,id=>r.trechos[id]?.km||0)+(r.saiu&&!pendentes().length&&r.volta?r.volta.km:0);
+  const km=soma(feitas,id=>r.trechos[id]?.km||0)+(r.saiu&&!pendentes().length&&r.volta?r.volta.km:0)+soma(voltasFeitas(r),t=>t.km);
   const plano=r.kmAntes+km;
   if(r.gps?.km>0){
     let real=r.gps.km;
@@ -198,7 +207,7 @@ function rodado(r){
   }
   return{km:plano,custo:r.custoAntes+km*porKm(r.veh),plano};
 }
-const linhasFeitas=r=>[...(r.linhasAntes||[]),...r.ordem.filter(id=>{const i=item(id);return i&&i.st!=='pend'&&r.trechos[id]?.pts}).map(id=>codifica(r.trechos[id].pts)),...(r.saiu&&!pendentes().length&&r.volta?.pts?[codifica(r.volta.pts)]:[])];
+const linhasFeitas=r=>[...(r.linhasAntes||[]),...r.ordem.filter(id=>{const i=item(id);return i&&i.st!=='pend'&&r.trechos[id]?.pts}).map(id=>codifica(r.trechos[id].pts)),...voltasFeitas(r).map(t=>codifica(t.pts)),...(r.saiu&&!pendentes().length&&r.volta?.pts?[codifica(r.volta.pts)]:[])];
 /* mesma casa: mesmo número na mesma rua, ainda que o apartamento seja outro ou um deles não tenha sido achado no mapa */
 const nomeRua=i=>i.achou&&!i.soBairro&&!i.cidade?i.achou.split(',')[0]:partes(i.addr).rua;
 function mesmaCasa(a,b){const p=partes(a.addr),q=partes(b.addr),d=a.at&&b.at?R.reta(a.at,b.at):null;if(liso(p.n)!==liso(q.n))return false;
@@ -226,14 +235,54 @@ function encaixarNovos(fila,novos){let l=[...fila];
 const daCasa=i=>S.items.filter(x=>x.num===i.num);
 /* número grande, com a posição na casa em cima */
 const etq=i=>`<b class="etq">${etiqueta(i)}${i.sub?`<small>${i.sub} de ${daCasa(i).length}</small>`:''}</b>`;
+/* caminho inteiro, passando em casa quando muda de bag */
+async function caminhar({ini,casa},ordem,fim){
+  const pts=[ini],de=[];ordem.forEach((i,k)=>{const a=ordem[k-1];if(a&&bagDe(a)!==bagDe(i)&&casa){pts.push(casa);de.push(t=>x.voltas[bagDe(a)]=t)}pts.push(i.at);de.push(t=>x.trechos[i.id]=t)});
+  const x={trechos:{},voltas:{},volta:null,aprox:false};if(fim){pts.push(fim);de.push(t=>x.volta=t)}
+  const c=await R.caminho(pts);de.forEach((f,k)=>f(c.trechos[k]));x.aprox=c.aprox;return x}
+/* compara: tudo de uma vez, 2 ou 3 bags */
+async function verBags(){
+  const r=S.run,pend=pendentes(),bons=pend.filter(i=>r.trechos[i.id]);
+  if(!r.casa){aviso('Preencha o endereço da sua casa em Ajustes. É para lá que você volta entre uma bag e outra.');return}
+  const casas=[];for(const i of bons){const g=casas.find(c=>c[0].num&&c[0].num===i.num&&bagDe(c[0])===bagDe(i));g?g.push(i):casas.push([i])}
+  if(casas.length<2)return aviso('Só tem uma parada. Não dá para dividir.');
+  const fim=S.cfg.back?r.casa:null,planos={},max=Math.min(3,casas.length);R.usarChave(S.cfg.key);
+  try{for(let n=1;n<=max;n++){
+      const atual=(r.bags||1)===n;espera(n===1?'Vendo a viagem única':`Dividindo em ${n} bags`);
+      let l;if(atual)l=bons.map(i=>[i,bagDe(i)]);
+      else l=(await R.dividir(r.ini,r.casa,casas.map(c=>({at:c[0].at,q:c.length,c})),n,fim)).flatMap((b,k)=>b.flatMap(x=>x.c.map(i=>[i,k+1])));
+      let x={trechos:r.trechos,voltas:r.voltas||{},volta:r.volta,aprox:r.aprox};
+      if(!atual){const antes=l.map(([i])=>i.vg);l.forEach(([i,k])=>i.vg=k);try{x=await caminhar(r,l.map(y=>y[0]),fim)}finally{l.forEach(([i],k)=>{if(antes[k])i.vg=antes[k];else delete i.vg})}}
+      const t=[...l.map(([i])=>x.trechos[i.id]),...Object.values(x.voltas),...(x.volta?[x.volta]:[])];
+      planos[n]={...x,ordem:l.map(([i,k])=>[i.id,k]),km:soma(t,y=>y.km),seg:soma(t,y=>y.seg)+casas.length*S.cfg.stop*60+(n-1)*CASA}}
+    if(S.run===r){r.planos=planos;salvar();telaRota()}
+  }catch(e){console.warn(e);aviso(e.message)}finally{espera()}}
+async function usarPlano(n,veh){
+  const r=S.run,p=r.planos?.[n];if(!p)return;
+  if((r.bags||1)!==n){
+    if(r.numerado&&!await perguntar('Os números mudam','Você já numerou os pacotes. Nesta divisão a ordem é outra e os números são novos.','Mudar mesmo assim'))return;
+    const pend=pendentes(),resto=pend.filter(i=>!p.ordem.some(([id])=>id===i.id)),l=p.ordem.map(([id,k])=>{const i=item(id);if(n>1)i.vg=k;else delete i.vg;return i});
+    resto.forEach(i=>{if(n>1)i.vg=n;else delete i.vg});S.items=[...S.items.filter(i=>i.st!=='pend'),...l,...resto];
+    [...l,...resto].forEach(i=>{delete i.num;delete i.sub;delete i.marc;delete i.bag});r.numerado=false;
+    Object.assign(r,{trechos:p.trechos,voltas:p.voltas,volta:p.volta,aprox:p.aprox,bags:n,bagAt:1});numerar();r.ordem=pendentes().map(i=>i.id)}
+  r.veh=veh;horarios();salvar();const y=scrollY;telaRota();scrollTo(0,y)}
+function quadroBags(){
+  const r=S.run;if(r.semMapa||pendentes().length<2)return'';const n=r.bags||1,ps=r.planos;
+  if(!ps)return`<button class="bt" data-act="ver-bags" style="margin-bottom:18px">${ic('pacote')}${n>1?'Comparar as viagens de novo':'Não coube tudo na bag?'}</button>`;
+  const ganho=soma(S.items.filter(i=>i.st!=='fail'),i=>i.val),dep=r.depKm*porKm(r.pick),l=[...Object.keys(ps).map(k=>({n:+k,v:'moto'})),{n:1,v:'carro'}].map(o=>({...o,...ps[o.n],gas:ps[o.n].km*porKm(o.v)}));
+  l.forEach(o=>o.limpo=ganho-o.gas-dep);const eu=l.find(o=>o.n===n&&o.v===r.veh)||l[0],carro=l.at(-1),moto=eu.v==='moto'&&eu.n>1?eu:l[Math.min(1,l.length-2)],d=moto.limpo-carro.limpo,t=moto.seg-carro.seg;
+  return`<section class="viagens"><h2>Em quantas viagens?</h2>${l.map(o=>`<button data-act="usar-plano" data-n="${o.n}" data-v="${o.v}" aria-pressed="${o===eu}">${ic(o.v)}<span><strong>${o.v==='moto'?'Moto':'Carro'}, ${o.n===1?'uma viagem':o.n+' bags'}</strong><small>${tempo(o.seg)}, ${quilometros(o.km)}</small></span><span class="lado"><b>${reais(o.limpo)}</b><small>gasta ${reais(o.gas)}</small></span></button>`).join('')}
+    <p class="compara">De moto em ${moto.n===1?'uma viagem':moto.n+' bags'} ${Math.abs(d)<.01?'sobra o mesmo que de carro':`sobram <strong class="${d>0?'verde':'vermelho'}">${reais(Math.abs(d))} a ${d>0?'mais':'menos'}</strong> que de carro`}${Math.abs(t)<60?', no mesmo tempo':`, e leva <strong>${tempo(Math.abs(t))} a ${t>0?'mais':'menos'}</strong>`}.</p><p class="apoio">Conta a volta para casa entre as bags e 5 minutos para trocar. O tempo de rua é o mesmo para moto e carro.</p></section>`}
 async function calcular(manter){
   if(!pendentes().length)return aviso('Adicione os pacotes primeiro.');
   const antes=S.run,saiu=!!antes?.saiu,veh=antes?.veh||S.cfg.use;
   const ja=saiu?rodado(antes):{km:0,custo:0};
-  const run={data:saiu?antes.data:iso(),saiu,veh,pick:S.cfg.pick,ordem:[],trechos:{},volta:null,ini:null,casa:null,aprox:false,kmAntes:ja.km,custoAntes:ja.custo,linhasAntes:saiu?linhasFeitas(antes):[],inicio:saiu?antes.inicio:0,prevSeg:saiu?antes.prevSeg:0,gps:saiu?antes.gps:null,depKm:saiu?antes.depKm:0,numerado:manter!=='tudo'&&!!antes?.numerado};
+  const run={data:saiu?antes.data:iso(),saiu,veh,pick:S.cfg.pick,ordem:[],trechos:{},volta:null,ini:null,casa:null,aprox:false,kmAntes:ja.km,custoAntes:ja.custo,linhasAntes:saiu?linhasFeitas(antes):[],inicio:saiu?antes.inicio:0,prevSeg:saiu?antes.prevSeg:0,gps:saiu?antes.gps:null,depKm:saiu?antes.depKm:0,numerado:manter!=='tudo'&&manter!=='bags'&&!!antes?.numerado};
+  /* a divisão em bags continua valendo, menos quando a pessoa pede números novos antes de sair */
+  const emBags=antes?.bags>1&&(saiu||manter!=='tudo');if(emBags){run.bags=antes.bags;run.bagAt=saiu?bagAgora():1}else for(const i of pendentes())delete i.vg;
   /* manter: true = mesma ordem; 'ordem' = refaz a ordem com os números já escritos; 'tudo' = ordem e números novos */
   /* números já escritos nos pacotes não mudam */
-  const travado=manter!=='tudo'&&manter!=='ordem'&&(saiu||run.numerado)&&pendentes().some(i=>i.num);
+  const travado=manter!=='tudo'&&manter!=='ordem'&&manter!=='bags'&&(saiu||run.numerado)&&pendentes().some(i=>i.num);
   try{
     if(!S.cfg.key)run.semMapa=true;
     else{
@@ -257,13 +306,11 @@ async function calcular(manter){
       let ordem;
       if(manter===true)ordem=bons;
       else if(travado)ordem=encaixarNovos(bons.filter(i=>i.num),bons.filter(i=>!i.num));
+      else if(emBags){const g=casas.filter(c=>bom(c[0]));ordem=[];let p=run.ini;const ks=[...new Set(g.map(c=>bagDe(c[0])))].sort((a,b)=>a-b);
+        for(const k of ks){const l=g.filter(c=>bagDe(c[0])===k).map(c=>({at:c[0].at,c}));ordem.push(...(await R.melhorOrdem(p,l,k===ks.at(-1)?fim:casa)).flatMap(x=>x.c));p=casa}}
       else{const g=casas.filter(c=>bom(c[0]));ordem=(await R.melhorOrdem(run.ini,g.map(c=>({at:c[0].at,c})),fim)).flatMap(x=>x.c)}
-      if(ordem.length){
-        const c=await R.caminho([run.ini,...ordem.map(i=>i.at),...(fim?[fim]:[])]);
-        ordem.forEach((i,k)=>run.trechos[i.id]=c.trechos[k]);
-        if(fim)run.volta=c.trechos.at(-1);
-        run.aprox=c.aprox;
-      }
+      if(emBags){ordem.forEach((i,k)=>i.vg=i.vg||ordem[k-1]?.vg||run.bagAt);ordem=[...ordem].sort((a,b)=>bagDe(a)-bagDe(b));ruins.forEach(i=>i.vg=i.vg||run.bags)}
+      if(ordem.length)Object.assign(run,await caminhar(run,ordem,fim));
       if(!saiu&&dep&&casa&&!S.days.some(d=>d.date===run.data&&d.depGas>0)){
         const k='dep|'+casa+'|'+dep;
         if(!S.lugares[k]){const c=await R.caminho([casa,dep,casa]);const km=soma(c.trechos,t=>t.km);if(c.aprox)run.depKm=km;else S.lugares[k]=km}
@@ -271,20 +318,20 @@ async function calcular(manter){
       }
       S.items=[...S.items.filter(i=>i.st!=='pend'),...ordem,...ruins];
     }
-    if(manter!==true&&manter!=='ordem'&&!travado)pendentes().forEach(i=>{delete i.num;delete i.sub;delete i.marc;delete i.bag});
+    if(manter!==true&&manter!=='ordem'&&!travado||manter==='bags')pendentes().forEach(i=>{delete i.num;delete i.sub;delete i.marc;delete i.bag});
     numerar();
     run.ordem=pendentes().map(i=>i.id);S.run=run;horarios();salvar();ir('rota');
   }catch(e){console.warn(e);aviso(e.message)}
   finally{espera()}
 }
-function horarios(){const r=S.run;let t=Date.now();for(const id of r.ordem){const i=item(id);if(!i||i.st!=='pend')continue;const x=r.trechos[id];if(!x){delete i.prev;continue}t+=x.seg*1000;i.prev=t;const px=item(r.ordem[r.ordem.indexOf(id)+1]);if(!px||px.num!==i.num)t+=S.cfg.stop*60000}}
+function horarios(){const r=S.run;let t=Date.now();for(const id of r.ordem){const i=item(id);if(!i||i.st!=='pend')continue;const x=r.trechos[id];if(!x){delete i.prev;continue}t+=x.seg*1000;i.prev=t;const px=item(r.ordem[r.ordem.indexOf(id)+1]);if(!px||px.num!==i.num)t+=S.cfg.stop*60000;if(px&&bagDe(px)>bagDe(i)&&r.voltas?.[bagDe(i)])t+=(r.voltas[bagDe(i)].seg+CASA)*1000}}
 function numeros(){
   const r=S.run,pend=pendentes(),falta=pend.filter(i=>r.trechos[i.id]);
   const volta=pend.length&&r.volta?r.volta:{km:0,seg:0};
-  const kmFalta=soma(falta,i=>r.trechos[i.id].km)+volta.km,ja=rodado(r);
+  const vs=voltasFalta(r),kmFalta=soma(falta,i=>r.trechos[i.id].km)+volta.km+soma(vs,t=>t.km),ja=rodado(r);
   const custo=ja.custo+kmFalta*porKm(r.veh),dep=r.depKm*porKm(r.pick);
   const ganho=soma(S.items.filter(i=>i.st!=='fail'),i=>i.val),feito=soma(S.items.filter(i=>i.st==='done'),i=>i.val);
-  const seg=soma(falta,i=>r.trechos[i.id].seg)+volta.seg+new Set(falta.map(i=>i.num||i.id)).size*S.cfg.stop*60;
+  const seg=soma(falta,i=>r.trechos[i.id].seg)+volta.seg+soma(vs,t=>t.seg+CASA)+new Set(falta.map(i=>i.num||i.id)).size*S.cfg.stop*60;
   return{km:ja.km+kmFalta,kmFalta,seg,custo,dep,ganho,feito,limpo:ganho-custo-dep,ja};
 }
 /* endereço não achado vai para o fim e bagunça a ordem: avisa antes de escrever os números */
@@ -303,18 +350,19 @@ function acharPacotes(l,q){
   if(r.length)return r;
   const p=partes(q);return l.filter(i=>{const e=partes(i.addr);return parecido(p.rua,e.rua)>=.7&&(!p.n||e.n.startsWith(p.n))});
 }
+let bagSep=1;
 function listaSep(){
-  const l=S.items.filter(i=>i.st==='pend'&&i.num).sort(porNumero),bag=ordemSep==='bag',campo=bag?'bag':'marc',n=l.filter(i=>i[campo]).length,ini=l[0]?.num,ult=l.at(-1)?.num,todos=l.length&&n===l.length;
+  const bag=ordemSep==='bag',muitas=S.run?.bags>1,l=S.items.filter(i=>i.st==='pend'&&i.num&&(!bag||!muitas||bagDe(i)===bagSep)).sort(porNumero),campo=bag?'bag':'marc',n=l.filter(i=>i[campo]).length,ini=l[0]?.num,ult=l.at(-1)?.num,todos=l.length&&n===l.length;
   const v=acharPacotes(ordemSep==='fala'?[...l].sort((a,b)=>parseInt(a.id)-parseInt(b.id)):bag?[...l].reverse():l,buscaSep).filter(i=>!soFalta||!i[campo]);
   const f=l.length-n;$('#sep-n').innerHTML=todos?`${ic('ok')}<span>Todos os ${n} ${bag?'guardados':'numerados'}</span>`:`<span><b>${n}</b> de ${l.length}</span><span>${f===1?'falta 1':'faltam '+f}</span>`;
   $('#sep-n').classList.toggle('fim',!!todos);$('#sep-barra').style.width=`${l.length?n/l.length*100:0}%`;
-  $('#sep-falta').setAttribute('aria-pressed',soFalta);$('#sep-falta').hidden=!n||(todos&&!soFalta);$('#sep-tit').textContent=bag?(todos?'Bag pronta':'Guardar na bag'):todos?'Tudo numerado':'Numerar pacotes';
+  $('#sep-falta').setAttribute('aria-pressed',soFalta);$('#sep-falta').hidden=!n||(todos&&!soFalta);$('#sep-tit').textContent=bag?(todos?(muitas?`Bag ${bagSep} pronta`:'Bag pronta'):muitas?`Guardar na bag ${bagSep}`:'Guardar na bag'):todos?'Tudo numerado':'Numerar pacotes';
   $('#sep-dica').textContent={fala:`Na ordem em que você adicionou. Escreva o número e toque para marcar.${l.some(i=>i.sub)?' Mesma casa, mesmo número: *1, *2, *3 são os pacotes dela.':''}`,rota:`O #${ini} é a primeira entrega e o #${ult} é a última.${l.some(i=>i.sub)?' Mesma casa, mesmo número: *1, *2, *3 são os pacotes dela.':''}`,bag:`O #${ult} vai no fundo e o #${ini} por cima. Toque quando guardar.`}[ordemSep];
   /* lugar na pilha, olhando o que já foi guardado */
   const pilha=i=>{if(!bag||i.bag)return'';const k=l.indexOf(i),baixo=l.slice(k+1).find(x=>x.bag),cima=l.slice(0,k).findLast(x=>x.bag);
     const t=!baixo&&!cima?'Pode ser o primeiro a guardar':[baixo?`em cima do ${etiqueta(baixo)}`:'no fundo de tudo',cima?`embaixo do ${etiqueta(cima)}`:baixo?'por cima de todos':''].filter(Boolean).join(', ');return`<small class="pilha">${t[0].toUpperCase()+t.slice(1)}</small>`};
   $('#sep-lista').innerHTML=(todos&&!bag&&!buscaSep?'<div class="recado">Todos os pacotes estão numerados.<button class="link" data-act="ordem-sep" data-v="bag">Guardar na bag</button></div>':'')
-    +(v.length?`<ul class="etiquetas">${v.map(i=>{const p=partes(i.addr);return`<li><button data-act="marcar" data-id="${i.id}" aria-pressed="${!!i[campo]}">${etq(i)}<span><span class="rua">${esc(p.rua)}${p.n?', '+esc(p.n):''}</span>${selo(i.tipo)}<small>${[esc(i.comp||''),esc(p.bairro)].filter(Boolean).join(', ')}</small>${pilha(i)}</span><i>${ic('ok')}</i></button></li>`}).join('')}</ul>`
+    +(v.length?`<ul class="etiquetas">${v.map(i=>{const p=partes(i.addr);return`<li><button data-act="marcar" data-id="${i.id}" aria-pressed="${!!i[campo]}">${etq(i)}<span><span class="rua">${esc(p.rua)}${p.n?', '+esc(p.n):''}</span>${selo(i.tipo)}<small>${[!bag&&muitas?`<strong>Bag ${bagDe(i)}</strong>`:'',esc(i.comp||''),esc(p.bairro)].filter(Boolean).join(', ')}</small>${pilha(i)}</span><i>${ic('ok')}</i></button></li>`}).join('')}</ul>`
     :!buscaSep?'':`<p class="dica">Nenhum pacote com “${esc(buscaSep)}”. ${soFalta?'Pode ser que ele já esteja marcado.':'Tente só o número da casa ou um pedaço do nome da rua.'}</p>`);
   $('#sep-limpa').hidden=!buscaSep;
 }
@@ -331,8 +379,10 @@ function ouvirSep(){
 }
 function telaSeparar(){
   if(!S.run)return ir('rota');
+  if(S.run.bags>1&&!S.items.some(i=>i.st==='pend'&&bagDe(i)===bagSep))bagSep=Math.min(...pendentes().map(bagDe),S.run.bags);
   $('#separar-txt').innerHTML=`<div class="topo"><h1 id="sep-tit"></h1></div>
   <div class="troca tres" role="group" aria-label="Ordem da lista">${[['fala','Como falei'],['rota','Da rota'],['bag','Para a bag']].map(([k,t])=>`<button data-act="ordem-sep" data-v="${k}" aria-pressed="${ordemSep===k}">${t}</button>`).join('')}</div>
+  ${S.run.bags>1&&ordemSep==='bag'?`<div class="troca" role="group" aria-label="Qual bag">${Array.from({length:S.run.bags},(_,k)=>k+1).filter(k=>S.items.some(i=>i.st==='pend'&&bagDe(i)===k)).map(k=>`<button data-act="bag-sep" data-n="${k}" aria-pressed="${bagSep===k}">Bag ${k}</button>`).join('')}</div>`:''}
   <div class="procura"><div class="linha"><label>${ic('lupa')}<input id="sep-q" type="text" enterkeyhint="search" autocomplete="off" placeholder="Rua, número ou #" aria-label="Procurar pacote" value="${esc(buscaSep)}"></label><button id="sep-limpa" class="limpa" data-act="limpa-sep" aria-label="Limpar busca">${ic('x')}</button>${Voz?`<button class="fale" data-act="fala-sep" aria-label="Procurar falando" aria-pressed="${ouveSep}">${ic('mic')}</button>`:''}</div>
     <div class="placar"><div id="sep-n" role="status"></div><button id="sep-falta" data-act="so-falta">Só os que faltam</button></div><div class="trilho"><i id="sep-barra"></i></div></div>
   <p class="dica" id="sep-dica"></p><div id="sep-lista"></div>
@@ -366,7 +416,7 @@ function telaRota(){
   const r=S.run,pg=$('#pg-rota'),el=$('#painel'),pend=pendentes();
   pg.classList.toggle('semrota',!r||r.semMapa||!Object.keys(r.trechos).length);pg.classList.toggle('guiando',!!r?.saiu);pg.classList.toggle('previa',!!r&&!r.saiu);
   if(!r){el.innerHTML=`<div class="topo"><h1>Pacotes</h1></div>${caminhos('rota')}<p class="apoio" style="margin-bottom:18px">${pend.length?'Os pacotes estão na lista. Falta calcular o caminho.':'Adicione os pacotes e o app monta o caminho, com tempo e ganho.'}</p><button class="bt azul" data-act="${pend.length?'ver-rota':'pacotes'}">${pend.length?ic('rota')+'Ver rota':ic('pacote')+'Adicionar pacotes'}</button>`;return}
-  const x=numeros(),feitos=S.items.filter(i=>i.st==='done').length,atual=r.saiu?pend[0]:null;
+  const x=numeros(),feitos=S.items.filter(i=>i.st==='done').length,vez=daVez(),atual=r.saiu?vez[0]:null,emBags=r.bags>1;
   const semLugar=pend.filter(i=>!r.trechos[i.id]).length;
   const perdidos=semLugar&&!r.velha?`<div class="recado"><strong>${semLugar===1?'1 endereço não foi achado':semLugar+' endereços não foram achados'} no mapa.</strong> Por isso ${semLugar===1?'ficou':'ficaram'} no fim, fora da ordem. Toque para corrigir:${pend.filter(i=>!r.trechos[i.id]).slice(0,12).map(i=>`<button class="link" data-act="abrir" data-id="${i.id}">${i.num?etiqueta(i)+' ':''}${esc(i.addr)}</button>`).join('')}</div>`:'';
   const recados=(r.velha&&pend.length?`<div class="recado">A lista de pacotes mudou.${r.saiu||r.numerado?' Os números que você já escreveu não mudam. Pacote novo entra no meio, como #5A.':''}<button class="link" data-act="ver-rota">Calcular rota de novo</button></div>`:'')
@@ -379,17 +429,17 @@ function telaRota(){
       ${x.dep?`<div><dt>Depósito, ida e volta (${NOME[r.pick]}, ${quilometros(r.depKm)})</dt><dd>− ${reais(x.dep)}</dd></div>`:''}
       <div class="total"><dt>Limpo</dt><dd class="${x.limpo<0?'vermelho':'verde'}">${reais(x.limpo)}</dd></div></dl>`;
   const outro=r.veh==='moto'?'carro':'moto',dif=x.kmFalta*(porKm(outro)-porKm(r.veh)),compara=`<p class="compara">${Math.abs(dif)<.01?`De ${outro} daria o mesmo.`:`De ${outro} sobrariam <strong class="${dif>0?'vermelho':'verde'}">${reais(Math.abs(dif))} a ${dif>0?'menos':'mais'}</strong>.`}</p>`;
-  const lista=`<ol class="paradas">${S.items.map((i,k)=>linhaParada(i,k+1,i===atual?'prox':'')).join('')}</ol>`;
+  let bagV=0;const lista=`<ol class="paradas">${S.items.map((i,k)=>{let t='';if(emBags&&bagDe(i)!==bagV){bagV=bagDe(i);const q=S.items.filter(x=>bagDe(x)===bagV);t=`<li class="bag-tit"><strong>Bag ${bagV}</strong><span>${plural(q.length,'pacote','pacotes')}${q.every(x=>x.st!=='pend')?', terminada':''}</span></li>`}return t+linhaParada(i,k+1,i===atual?'prox':'')}).join('')}</ol>`;
   if(!r.saiu)el.innerHTML=`${caminhos('rota')}${recados}${perdidos}
     ${r.semMapa?`<h1>${pend.length} entregas</h1>`:`<div class="tempo"><div><b>${tempo(x.seg)}</b></div><div><strong>${quilometros(x.kmFalta)}</strong><p class="apoio">Termina às ${hora(Date.now()+x.seg*1000)}</p></div></div>`}
     ${r.semMapa?'':confianca()}
     <div class="paradas-n"><span>${paradasN(pend)}</span><button class="refaz" data-act="refazer">${ic('refaz')}Refazer rota</button></div>
     <div class="troca" role="group" aria-label="Veículo">${['moto','carro'].map(v=>`<button data-act="veiculo" data-v="${v}" aria-pressed="${r.veh===v}">${ic(v)}${v==='moto'?'Moto':'Carro'}</button>`).join('')}</div>
-    ${r.semMapa?'':compara}${contas}<h2 style="margin-top:26px">Ordem das entregas</h2>${lista}<button class="link vermelho" data-act="excluir-rota">Excluir esta rota</button><div class="fixo"><div class="dupla"><button class="bt" data-act="numerar">${r.numerado&&pend.every(i=>i.marc)?ic('ok')+'Numerados':'Numerar pacotes'}</button><button class="bt faixa" data-act="iniciar">${ic('navegar')}Iniciar</button></div></div>`;
+    ${quadroBags()}${r.semMapa||r.planos?'':compara}${contas}<h2 style="margin-top:26px">Ordem das entregas</h2>${lista}<button class="link vermelho" data-act="excluir-rota">Excluir esta rota</button><div class="fixo"><div class="dupla"><button class="bt" data-act="numerar">${r.numerado&&pend.every(i=>i.marc)?ic('ok')+'Numerados':'Numerar pacotes'}</button><button class="bt faixa" data-act="iniciar">${ic('navegar')}Iniciar</button></div></div>`;
   else if(atual){
-    const p=partes(atual.addr),modo=r.veh==='carro'?'driving':'two-wheeler',casa=destaCasa(atual,pend),varios=casa.length>1,emps=[...new Set(casa.map(i=>i.tipo).filter(temNome))];
+    const p=partes(atual.addr),modo=r.veh==='carro'?'driving':'two-wheeler',casa=destaCasa(atual,vez),varios=casa.length>1,emps=[...new Set(casa.map(i=>i.tipo).filter(temNome))];
     const gm=d=>`https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${d}`;
-    el.innerHTML=`${caminhos('rota')}${recados}<div class="andamento"><span>${feitos} de ${S.items.length} entregues</span><span class="verde">${reais(x.feito)}</span></div><div class="trilho"><i style="width:${(S.items.length-pend.length)/S.items.length*100}%"></i></div>
+    el.innerHTML=`${caminhos('rota')}${recados}<div class="andamento"><span>${emBags?`Bag ${bagAgora()} de ${r.bags}, ${(q=>`${q.filter(i=>i.st==='done').length} de ${q.length}`)(S.items.filter(i=>bagDe(i)===bagAgora()))} entregues`:`${feitos} de ${S.items.length} entregues`}</span><span class="verde">${reais(x.feito)}</span></div><div class="trilho"><i style="width:${(S.items.length-pend.length)/S.items.length*100}%"></i></div>
     <div class="faixa-empresa" style="--c:${emps.length===1?cor(emps[0],S.cfg.valores):'var(--asfalto)'}">${varios&&casa.every(i=>i.num===atual.num)?`<b class="etq">#${atual.num}</b>`:etq(atual)}${varios?`<strong>${casa.length} pacotes</strong>${emps.length===1?`<span>da ${esc(emps[0])}</span>`:''}`:emps.length?`<span>Pacote da</span><strong>${esc(emps[0])}</strong>`:'<span>Pega este pacote na bag</span>'}</div>
     <div class="placa"><div><span class="rua">${esc(p.rua)}</span><span class="n">${esc(p.n)}</span>${p.bairro||legenda(atual)?`<span class="bairro">${esc(p.bairro||legenda(atual))}</span>`:''}${!varios&&atual.comp?`<span class="comp">${esc(atual.comp)}</span>`:''}</div></div>
     ${juntos(casa)}
@@ -400,6 +450,15 @@ function telaRota(){
     <p class="gravando" id="ao-vivo">${aoVivo()}</p>
     ${r.semMapa?'':`<p style="margin-bottom:18px"><strong>Faltam ${tempo(x.seg)} e ${quilometros(x.kmFalta)}.</strong> Termina às ${hora(Date.now()+x.seg*1000)}.</p>`}
     ${medRota(x)}${perdidos}<h2>Todas as paradas</h2>${lista}<button class="link" data-act="faltou-rota">Colocar entrega que faltou</button><br><button class="link" data-act="numerar">Ver números dos pacotes</button><br><button class="link" data-act="encerrar">Encerrar o dia agora</button><br><button class="link vermelho" data-act="excluir-rota">Excluir esta rota</button>`;
+  }else if(pend.length){
+    const k=bagAgora(),prox=Math.min(...pend.map(bagDe)),q=pend.filter(i=>bagDe(i)===prox),v=r.voltas?.[k],gc=`https://www.google.com/maps/dir/?api=1&travelmode=${r.veh==='carro'?'driving':'two-wheeler'}&dir_action=navigate&destination=${r.casa?r.casa[1]+','+r.casa[0]:encodeURIComponent(S.cfg.home)}`;
+    el.innerHTML=`${caminhos('rota')}${recados}<div class="andamento"><span>Bag ${k} terminada</span><span class="verde">${reais(x.feito)}</span></div><div class="trilho"><i style="width:${(S.items.length-pend.length)/S.items.length*100}%"></i></div>
+    <div class="faixa-empresa" style="--c:var(--asfalto)"><span>Agora volte para casa e pegue a</span><strong>Bag ${prox}</strong></div>
+    <div class="placa"><div><span class="rua">Sua casa</span><span class="bairro">${esc(S.cfg.home)}</span></div></div>
+    <p style="margin-bottom:18px"><strong>${plural(q.length,'pacote','pacotes')} na bag ${prox}</strong>, do ${etiqueta(q[0])} ao ${etiqueta(q.at(-1))}.${v?` Até em casa são ${quilometros(v.km)}, uns ${tempo(v.seg)}.`:''}</p>
+    <div class="fixo"><div class="agir"><a class="bt faixa" target="_blank" rel="noopener" href="${gc}">${ic('navegar')}Maps</a><button class="bt verdao" data-act="proxima-bag" data-n="${prox}">${ic('ok')}<span>Peguei a bag ${prox}</span></button></div></div>
+    <p class="gravando" id="ao-vivo">${aoVivo()}</p><p style="margin-bottom:18px"><strong>Faltam ${tempo(x.seg)} e ${quilometros(x.kmFalta)}.</strong> Termina às ${hora(Date.now()+x.seg*1000)}.</p>
+    ${medRota(x)}<h2>Todas as paradas</h2>${lista}<button class="link" data-act="encerrar">Encerrar o dia agora</button>`;
   }else{
     const f=S.items.length-feitos,l=x.feito-x.custo-x.dep;
     el.innerHTML=`<h1 style="margin-bottom:6px">Rota terminada</h1><p class="apoio" style="margin-bottom:18px">${feitos} ${feitos===1?'entregue':'entregues'}${f?`, ${f} para tentar de novo`:''}</p>${levou(r)}
@@ -410,12 +469,15 @@ function telaRota(){
   $('#pg-rota').prepend($('#mapa'));$('#curva').hidden=$('#modo-mapa').hidden=true;
   if(!r.semMapa&&Object.keys(r.trechos).length){
     const fase=id=>!r.saiu?'agora':item(id)?.st!=='pend'?'feito':atual&&id===atual.id?'agora':'depois';
-    const trechos=r.ordem.filter(id=>r.trechos[id]&&item(id)).map(id=>({fase:fase(id),pts:r.trechos[id].pts}));
-    if(r.volta)trechos.push({fase:r.saiu?(pend.length?'depois':'agora'):'agora',pts:r.volta.pts});
+    /* andando, o mapa mostra só a bag da vez */
+    const naVez=i=>!r.saiu||!emBags||bagDe(i)<=bagAgora(),k0=bagAgora();
+    const trechos=r.ordem.filter(id=>r.trechos[id]&&item(id)&&naVez(item(id))).map(id=>({fase:fase(id),pts:r.trechos[id].pts}));
+    if(emBags)for(const[k,t]of Object.entries(r.voltas||{}))if(!r.saiu||(+k===k0&&pend.some(i=>bagDe(i)>k0)))trechos.push({fase:!r.saiu||!atual?'agora':'depois',pts:t.pts});
+    if(r.volta&&(!emBags||!r.saiu||!pend.some(i=>bagDe(i)>k0)))trechos.push({fase:r.saiu?(pend.length?'depois':'agora'):'agora',pts:r.volta.pts});
     if(r.gps?.pts.length>1){for(let k=trechos.length;k--;)if(trechos[k].fase==='feito')trechos.splice(k,1);trechos.unshift({fase:'feito',pts:r.gps.pts})}
     if(!trechos.length)return;
-    const pontos=[{at:r.gps?.ult?.at||r.ini,tipo:'eu'},...[...S.items.reduce((m,i,k)=>{if(!i.at||i.cidade)return m;const c=i.num||'x'+k,j=m.get(c);if(!j||(j.i.st!=='pend'&&i.st==='pend')||i===atual)m.set(c,{i,k});return m},new Map()).values()].map(({i,k})=>({at:i.at,n:i.num||k+1,tipo:i===atual?'prox':i.st==='done'?'ok':i.st==='fail'?'nao':''})),...(r.volta&&r.casa?[{at:r.casa,tipo:'casa'}]:[])];
-    mostrar({trechos,pontos,foco:atual&&r.trechos[atual.id]?atual.at:null,chave:atual?atual.num||atual.id:null});
+    const pontos=[{at:r.gps?.ult?.at||r.ini,tipo:'eu'},...[...S.items.reduce((m,i,k)=>{if(!i.at||i.cidade||!naVez(i))return m;const c=i.num||'x'+k,j=m.get(c);if(!j||(j.i.st!=='pend'&&i.st==='pend')||i===atual)m.set(c,{i,k});return m},new Map()).values()].map(({i,k})=>({at:i.at,n:i.num||k+1,tipo:i===atual?'prox':i.st==='done'?'ok':i.st==='fail'?'nao':''})),...((r.volta||emBags)&&r.casa?[{at:r.casa,tipo:'casa'}]:[])];
+    mostrar({trechos,pontos,foco:atual?r.trechos[atual.id]?atual.at:null:r.saiu&&pend.length?r.casa:null,chave:atual?atual.num||atual.id:r.saiu&&pend.length?'casa'+k0:null});
     painelNav()
   }
 }
@@ -445,7 +507,7 @@ async function encerrar(){
   const novoDia=diaDaRota(r),k=S.days.findIndex(d=>d.date===r.data);
   if(k<0)S.days.unshift(novoDia);else S.days[k]=juntar(S.days[k],novoDia);
   S.days.sort((a,b)=>b.date.localeCompare(a.date));
-  S.items=S.items.filter(i=>i.st!=='done').map(({em,num,sub,marc,bag,...i})=>({...i,st:'pend'}));S.run=null;G.parar();apaga();salvar();ir('ganhos');
+  S.items=S.items.filter(i=>i.st!=='done').map(({em,num,sub,marc,bag,vg,...i})=>({...i,st:'pend'}));S.run=null;G.parar();apaga();salvar();ir('ganhos');
 }
 
 /* ---------- um dia guardado ---------- */
@@ -702,7 +764,7 @@ const FAZ={
   async 'limpar-lista'(){if(!await perguntar('Apagar todos os pacotes?',`Os ${S.items.length} pacotes da lista somem. Seus ganhos guardados não mudam.`,'Apagar pacotes',true))return;S.items=[];S.run=null;G.parar();apaga();salvar();desenhar();aviso('Lista apagada.')},
   'excluir-rota'(){const f=S.items.filter(i=>i.st==='done').length;
     abrirFolha(`<h2>Excluir esta rota?</h2><p>${f?`<strong>${f===1?'1 entrega já feita não vai':f+' entregas já feitas não vão'} para Ganhos.</strong> Para guardar, volte e use Encerrar o dia.`:'O caminho calculado é apagado. Seus ganhos guardados não mudam.'}</p><div class="passos"><button class="bt" value="rota">Excluir a rota e manter os pacotes</button><button class="bt perigo" value="tudo">Excluir a rota e os pacotes</button><button class="bt" value="">Voltar</button></div>`);
-    folha.querySelectorAll('button').forEach(b=>b.onclick=()=>{folha.close();if(!b.value)return;G.parar();apaga();S.run=null;S.items=b.value==='tudo'?[]:S.items.map(({em,prev,num,sub,marc,bag,...i})=>({...i,st:'pend'}));salvar();ir('pacotes');aviso(b.value==='tudo'?'Rota e pacotes excluídos.':'Rota excluída. Os pacotes continuam na lista.')})},
+    folha.querySelectorAll('button').forEach(b=>b.onclick=()=>{folha.close();if(!b.value)return;G.parar();apaga();S.run=null;S.items=b.value==='tudo'?[]:S.items.map(({em,prev,num,sub,marc,bag,vg,...i})=>({...i,st:'pend'}));salvar();ir('pacotes');aviso(b.value==='tudo'?'Rota e pacotes excluídos.':'Rota excluída. Os pacotes continuam na lista.')})},
   async numerar(){if(!S.run.numerado&&!await semPerdidos())return;S.run.numerado=true;salvar();ordemSep='fala';buscaSep='';soFalta=false;ir('separar')},'volta-rota'(){ir('rota')},
   'ordem-sep'(b){ordemSep=b.dataset.v;soFalta=false;telaSeparar();scrollTo(0,0)},
   'limpa-sep'(){buscaSep='';const q=$('#sep-q');q.value='';listaSep();q.focus()},
@@ -724,7 +786,9 @@ const FAZ={
   async instalar(){if(!convite)return;convite.prompt();await convite.userChoice;convite=null;desenhar();telaInstalar()},
   depois(){S.semConvite=true;salvar();desenhar()},
   pacotes(){ir('pacotes')},ajustes(){ir('ajustes')},
-  veiculo(b){S.run.veh=b.dataset.v;salvar();const y=scrollY;telaRota();scrollTo(0,y)},
+  'ver-bags'(){verBags()},'usar-plano'(b){usarPlano(+b.dataset.n,b.dataset.v)},'bag-sep'(b){bagSep=+b.dataset.n;telaSeparar()},
+  'proxima-bag'(b){S.run.bagAt=+b.dataset.n;G.agora();horarios();salvar();navigator.vibrate?.(120);ir('rota');aviso(`Bag ${b.dataset.n}. Boa rota!`)},
+  veiculo(b){if(b.dataset.v==='carro'&&S.run.bags>1&&S.run.planos)return usarPlano(1,'carro');S.run.veh=b.dataset.v;salvar();const y=scrollY;telaRota();scrollTo(0,y)},
   async iniciar(){
     if(S.turno)return aviso('Pare de rodar no Delivery antes de iniciar a rota de pacotes.');
     if(!S.run.numerado&&!await semPerdidos())return;
@@ -734,11 +798,11 @@ const FAZ={
       await calcular(refaz?'tudo':true);if(!S.run||(refaz&&R.reta(at,S.run.ini)>.5))return;
       if(refaz)return aviso('Ordem refeita daqui. Confira os números e toque em Iniciar.')}
     if(!at)aviso('Sem GPS, o app conta só os km calculados. Libere a localização nas permissões do Chrome.');
-    S.run.gps=G.novaTrilha();S.run.saiu=true;S.run.data=iso();S.run.inicio=Date.now();S.run.prevSeg=S.run.semMapa?0:numeros().seg-(S.run.volta?.seg||0);horarios();salvar();ligarGravador();G.agora();ir('rota')},
-  entreguei(b){const a=item(b.dataset.id),l=destaCasa(a,pendentes()).filter(i=>!fora.has(i.id));if(!l.length)return aviso('Marque pelo menos um pacote.');
+    S.run.gps=G.novaTrilha();S.run.saiu=true;delete S.run.planos;if(S.run.bags>1)S.run.bagAt=Math.min(...pendentes().map(bagDe));S.run.data=iso();S.run.inicio=Date.now();S.run.prevSeg=S.run.semMapa?0:numeros().seg-(S.run.volta?.seg||0);horarios();salvar();ligarGravador();G.agora();ir('rota')},
+  entreguei(b){const a=item(b.dataset.id),l=destaCasa(a,daVez()).filter(i=>!fora.has(i.id));if(!l.length)return aviso('Marque pelo menos um pacote.');
     G.agora();l.forEach((i,k)=>Object.assign(i,{st:'done',em:Date.now()+k}));fora.clear();navigator.vibrate?.(120);horarios();salvar();ir('rota');if(l.length>1)aviso(`${l.length} pacotes entregues.`)},
-  'da-casa'(b){const id=b.dataset.id;fora.has(id)?fora.delete(id):fora.add(id);b.setAttribute('aria-pressed',!fora.has(id));$('#bt-entreguei span').textContent=textoEntreguei(destaCasa(pendentes()[0],pendentes()))},
-  'nao-deu'(b){const l=destaCasa(item(b.dataset.id),pendentes()).filter(i=>!fora.has(i.id));if(!l.length)return aviso('Marque pelo menos um pacote.');
+  'da-casa'(b){const id=b.dataset.id;fora.has(id)?fora.delete(id):fora.add(id);b.setAttribute('aria-pressed',!fora.has(id));$('#bt-entreguei span').textContent=textoEntreguei(destaCasa(daVez()[0],daVez()))},
+  'nao-deu'(b){const l=destaCasa(item(b.dataset.id),daVez()).filter(i=>!fora.has(i.id));if(!l.length)return aviso('Marque pelo menos um pacote.');
     G.agora();l.forEach((i,k)=>Object.assign(i,{st:'fail',em:Date.now()+k}));fora.clear();horarios();salvar();ir('rota');aviso(`${l.length>1?l.length+' marcados':'Marcado'}. No fim do dia ${l.length>1?'voltam':'ele volta'} para a lista.`)},
   'ligar-app'(b){folhaApp(b.dataset.n)},'modo-mapa'(){trocaModo()},
   encerrar,
@@ -855,7 +919,7 @@ Object.assign(FAZ,D.acoes);
 /* ---------- navegação no mapa ---------- */
 let ultPos=null,foraDesde=0,refez=0,refazendo=false,curva='';
 /* quem está sendo guiado: a rota de pacotes ou o Delivery */
-const guia=()=>{if(S.run?.saiu){const a=pendentes()[0],r=S.run;return a?{id:a.id,at:a.at,t:r.trechos[a.id],por:t=>r.trechos[a.id]=t,pg:'rota',desenha:telaRota}:null}return D.guia()};
+const guia=()=>{if(S.run?.saiu){const a=daVez()[0],r=S.run,k=bagAgora();if(!a&&pendentes().length&&r.casa)return{id:'casa'+k,at:r.casa,t:r.voltas?.[k],por:t=>(r.voltas??={})[k]=t,pg:'rota',desenha:telaRota,chega:'Sua casa à frente'};return a?{id:a.id,at:a.at,t:r.trechos[a.id],por:t=>r.trechos[a.id]=t,pg:'rota',desenha:telaRota}:null}return D.guia()};
 const gravando=()=>S.run?.saiu?S.run.gps:S.turno?.gps||null;
 /* linha medida de cada caminho, e quantos metros dela já andei */
 const medidas=new WeakMap(),linhaDe=t=>{if(!t?.pts||t.pts.length<2)return null;let m=medidas.get(t);if(!m){m={L:medir(t.pts),s:null};medidas.set(t,m)}return m};

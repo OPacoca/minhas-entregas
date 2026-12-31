@@ -46,6 +46,22 @@ export async function melhorOrdem(ini,lista,fim){
   }catch(e){if(e.fatal)throw e}
   return ordemLocal(ini,lista,fim);
 }
+/* divide as paradas em n viagens, cada uma saindo de casa e voltando, com mais ou menos a mesma quantidade.
+   lista: [{at,q}]; devolve n listas na ordem de entrega */
+export async function dividir(ini,casa,lista,n,fim){
+  if(n<2)return[await melhorOrdem(ini,lista,fim)];
+  const Q=lista.reduce((t,x)=>t+x.q,0),cabe=Math.max(Math.ceil(Q/n*1.1),...lista.map(x=>x.q)),de=k=>k?casa:ini,ate=k=>k<n-1?casa:fim;
+  if(lista.length<=50&&n<=3)try{
+    const r=await chama('/vroom/v0',{jobs:lista.map((s,i)=>({id:i+1,location:s.at,delivery:[s.q]})),vehicles:Array.from({length:n},(_,k)=>({id:k+1,profile:'driving-car',start:de(k),...(ate(k)?{end:ate(k)}:{}),capacity:[cabe]}))});
+    const b=Array.from({length:n},()=>[]);for(const x of r.routes)b[x.vehicle-1].push(...x.steps.filter(s=>s.type==='job').map(s=>lista[(s.id??s.job)-1]));
+    for(const x of lista)if(!b.some(l=>l.includes(x))){let m=null;b.forEach((l,k)=>{const cheia=l.reduce((t,y)=>t+y.q,0)+x.q>cabe?1e3:0;for(let i=0;i<=l.length;i++){const a=i?l[i-1].at:de(k),z=l[i]?.at||ate(k),d=cheia+reta(a,x.at)+(z?reta(x.at,z)-reta(a,z):0);if(!m||d<m.d)m={d,l,i}}});m.l.splice(m.i,0,x)}
+    if(b.every(l=>l.length))return b;
+  }catch(e){if(e.fatal)throw e}
+  /* sem o serviço: corta em fatias, girando em volta de casa */
+  const g=[...lista].sort((a,b)=>Math.atan2(a.at[1]-casa[1],a.at[0]-casa[0])-Math.atan2(b.at[1]-casa[1],b.at[0]-casa[0])),b=[];let u=0;
+  for(let k=0;k<n;k++){const l=[];let q=0;const meta=(Q-b.flat().reduce((t,x)=>t+x.q,0))/(n-k);while(u<g.length&&(!l.length||q+g[u].q/2<=meta)&&g.length-u>n-k-1){l.push(g[u]);q+=g[u++].q}b.push(l)}
+  b.at(-1).push(...g.slice(u));return b.map((l,k)=>ordemLocal(de(k),l,ate(k)));
+}
 /* devolve o desenho e um trecho {km,seg,pts} entre cada par de pontos */
 export async function caminho(pontos){
   const trechos=[];let aprox=false;const curto=l=>l.map(([x,y])=>[+x.toFixed(5),+y.toFixed(5)]);

@@ -42,7 +42,7 @@ const marca=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const 
 const ativo=d=>!!(d&&(d.run?.saiu||d.turno));
 export function partir(S){
   const{key,...cfg}=S.cfg,m={cfg:{...cfg,ultCat:S.ultCat},pagos:S.pagos,lugares:S.lugares,precos:S.precos,comercios:S.comercios,radares:{r:S.radares,f:S.radaresFora}};
-  const at=ativo(S);m.agora={items:S.items,run:S.run,turno:S.turno,...(at?{apar:N.apar}:{})};
+  const at=ativo(S);m.agora={items:S.items,run:S.run?.planos?{...S.run,planos:undefined}:S.run,turno:S.turno,...(at?{apar:N.apar}:{})};
   for(const d of S.days)m['dia:'+d.date]=d;for(const t of S.turnos)m['turno:'+t.inicio]=t;
   return m}
 function aplica(S,c,x){
