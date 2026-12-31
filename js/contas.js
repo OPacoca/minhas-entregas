@@ -19,7 +19,9 @@ export function periodo(data,{cut,pay1,pay2}){
   const paga=primeiro?cai(pay1>cut?m:m+1,pay1):cai(m+1,pay2);
   return{de:iso(new Date(a,m,primeiro?1:cut+1)),ate:iso(primeiro?new Date(a,m,cut):new Date(a,m+1,0)),paga:iso(paga)};
 }
-export const faixa=p=>`${dia(p.de).getDate()} a ${porExtenso(p.ate)}`;
+/* semana fechada de segunda a domingo, paga no dia da semana escolhido (1 segunda ... 7 domingo) da semana seguinte */
+export function semana(data,cai){const d=dia(data),a=d.getFullYear(),m=d.getMonth(),i=d.getDate()-(d.getDay()+6)%7;return{de:iso(new Date(a,m,i)),ate:iso(new Date(a,m,i+6)),paga:iso(new Date(a,m,i+6+ +cai))}}
+export const faixa=p=>`${p.de.slice(0,7)===p.ate.slice(0,7)?dia(p.de).getDate():porExtenso(p.de)} a ${porExtenso(p.ate)}`;
 
 /* "Rua Treze de Maio, 250, Centro" -> rua, número, bairro */
 export function partes(t){

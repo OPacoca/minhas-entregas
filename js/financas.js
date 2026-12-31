@@ -14,13 +14,14 @@ export function juntaDias(dias,turnos){
 export function somaDias(l){const t={grupo:l.flatMap(x=>x.grupo),ifood:l.flatMap(x=>x.ifood),ts:l.flatMap(x=>x.ts)};for(const k of['nP','gP','gG','gI','rota','busca','dl','kmP','kmB','kmD','segP','segD','n','ganho','gasto','limpo','km','seg'])t[k]=soma(l,x=>x[k]);
   /* pacotes de dias sem horário guardado não entram na conta por hora */
   t.gPseg=soma(l.filter(x=>x.segP>60),x=>x.gP);t.gPkm=soma(l.filter(x=>x.kmP>.1),x=>x.gP);t.ganhoSeg=t.gPseg+t.gG+t.gI;t.ganhoKm=t.gPkm+t.gG+t.gI;return t}
-/* corrida com km e tempo medidos (as esquecidas e as antigas não têm) */
-export const medida=c=>!!(c.pin||c.seg>0),segDe=c=>c.seg||Math.max(0,c.em-c.pegou)/1000;
-/* quanto cada fonte rende, contando só o que foi medido e já tem valor; espera entre corridas fica de fora */
+/* distância da corrida em si: da retirada até a entrega, pela rua */
+export const temAB=c=>c.ab>.05;
+/* quanto cada fonte rende por km. No Delivery vale só a distância das corridas, de A até B; nos pacotes, a rota.
+   Hora e km rodados são do dia inteiro e ficam no quadro geral */
 export function rendimento(t){
-  const r=[],m=[['grupo','Grupo'],['ifood','iFood']],linha=(k,nome,l,km,seg)=>{const v=l.filter(c=>c.val>0),g=soma(v,c=>c.val);return{k,nome,km,seg,gKm:g,gSeg:g,n:v.length||1,ganho:g}};
-  if(t.nP)r.push({k:'pacotes',nome:'Pacotes',km:t.kmP,seg:t.segP,gKm:t.gPkm,gSeg:t.gPseg,n:t.nP,ganho:t.gP});
-  const todas=[...t.grupo,...t.ifood];
-  if(todas.length&&!todas.some(medida))r.push(linha('dl','Delivery',todas,t.kmD,t.segD));
-  else for(const[k,nome]of m){if(!t[k].length)continue;const l=t[k].filter(c=>medida(c)&&c.val>0),x=linha(k,nome,l,soma(l,c=>c.km||0),soma(l,segDe)),v=t[k].filter(c=>c.val>0);x.n=v.length||1;x.ganho=soma(v,c=>c.val);r.push(x)}
-  return r.map(x=>({...x,porKm:x.km>.5?x.gKm/x.km:0,porHora:x.seg>120?x.gSeg/(x.seg/3600):0,media:x.ganho/x.n}))}
+  const r=[];
+  if(t.nP)r.push({nome:'Pacotes',km:t.kmP,porKm:t.kmP>.5?t.gPkm/t.kmP:0,media:t.gP/t.nP,fora:0});
+  for(const[k,nome]of[['grupo','Grupo'],['ifood','iFood']]){
+    const v=t[k].filter(c=>c.val>0);if(!v.length)continue;const l=v.filter(temAB),km=soma(l,c=>c.ab);
+    r.push({nome,km,porKm:km?soma(l,c=>c.val)/km:0,media:soma(v,c=>c.val)/v.length,fora:v.length-l.length,dl:true})}
+  return r}

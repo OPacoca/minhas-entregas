@@ -37,12 +37,28 @@ function dePara(t){const m=t.match(/^(.+?)\s+(?:para|pra|pro|pros|pras|até)\s+(
    Recebe o texto como veio do WhatsApp e os comércios guardados. Se o nome de um comércio aparece (no texto ou em quem mandou), ele é a retirada. */
 const chao=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const SOBRA=/(?:^|[\s,.:;!?-])(?:bo[am]\s+(?:dia|tarde|noite)|algu[eé]m|motoboys?|motoca|moto|dispon[ií]vel|livre|urgente|r[aá]pido|agora|por\s+favor|pfv?r?|preciso|tem|tenho|quem|pode|pega|corrida|entregas?|entregar|levar|retirada|retirar|buscar|aqui|obrigad[oa]|pessoal|galera|para|pra|pro|na|no|de|do|da)(?=[\s,.:;!?-]|$)/gi;
+/* "(Jd. Silmara) Jú Lanches" -> Jú Lanches; pessoa sem cara de comércio não vira retirada */
+const deQuem=q=>q.replace(/^[~\s]+/,'').replace(/\([^)]*\)/g,' ').replace(/[^\p{L}\p{N}\s.&'-]/gu,' ').replace(/\s+/g,' ').trim();
+const COMERCIO=/lanch|burg|pizz|past[eé]l|a[cç]a[ií]|restaur|bar\b|padaria|marmit|esfih|doce|bolo|farm|drog|mercad|sorvet|sushi|espet|caf[eé]|cozinh|hot\s?dog|dog\b|food|grill|churr|flor|pet|loja|salgad|delivery|gr[aá]fica|a[cç]ougue|adega|bebid|conveni/i;
+const LUGAR=/^(?:r|rua|av|avenida|tv|travessa|estrada|estr|rod|rodovia|al|alameda|pra[cç]a|p[cç]a|viela|jd|jardim|vl|vila|pq|parque|bairro|centro|res|residencial|cond|condom[ií]nio|conj|conjunto|ch[aá]cara)\b/i;
+const NADA=/^(?:eu+|eu\s+v[ou]+|mensagem apagada|esta mensagem foi apagada|<.*>|ok|blz|beleza|peguei|vou|\W*)$/i;
+/* várias mensagens coladas juntas: fica a última corrida antes do "Eu" */
+function ultima(t){
+  const p=t.split(/^(?=\[?\d{1,2}[:/]\d{2}[^\n]{0,24}?\]?\s*(?:-\s*)?[^:\n]{2,60}:\s)/m).map(x=>x.trim()).filter(Boolean);if(p.length<2)return t;
+  const corpo=x=>x.replace(/^\[?[\d:/,\s]+(?:[ap]\.?m\.?)?\]?\s*(?:-\s*)?[^:\n]{2,60}:\s*/i,'').trim();let fim=p.findLastIndex(x=>/^eu+\b/i.test(corpo(x)));if(fim<=0)fim=p.length;
+  return p.slice(0,fim).filter(x=>!NADA.test(corpo(x))).at(-1)||t}
 export function lerMensagem(t,comercios=[]){
-  let quem='';t=t.replace(/^\[\d{1,2}:\d{2}(?::\d{2})?,?\s+(\d{1,2}\/[\d/]+)\]/gm,'[$1 00:00]').replace(/\bvalor\s*:\s*/gi,'valor ').replace(/^\[?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s+\d{1,2}:\d{2}(?::\d{2})?\]?\s*(?:-\s*)?([^:\n]{2,40}):\s*/gm,(m,q)=>{quem=quem||q.trim();return''}).trim();
+  t=ultima(t).replace(/\n\s*eu+\s*$/i,'');
+  let quem='';t=t.replace(/^\[\d{1,2}:\d{2}(?::\d{2})?,?\s+(\d{1,2}\/[\d/]+)\]/gm,'[$1 00:00]').replace(/\bvalor\s*:\s*/gi,'valor ').replace(/^\[?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s+\d{1,2}:\d{2}(?::\d{2})?\]?\s*(?:-\s*)?([^:\n]{2,60}):\s*/gm,(m,q)=>{quem=quem||q.trim();return''}).trim();
   const x=entender(t.replace(/\s*\n+\s*/g,', ')),tem=(a,n)=>(' '+chao(a)+' ').includes(' '+chao(n)+' ');
   const lojas=[...comercios].filter(c=>chao(c.nome)).sort((a,b)=>b.nome.length-a.nome.length);
   const loja=lojas.find(c=>tem(x.ret,c.nome))||lojas.find(c=>tem(t,c.nome)&&(!tem(x.ent,c.nome)||!x.ret.replace(SOBRA,' ').replace(SOBRA,' ').trim()))||lojas.find(c=>quem&&(tem(quem,c.nome)||tem(c.nome,quem)));
-  if(!loja)return{...x,cat:'grupo'};
+  if(!loja){
+    /* sem palavra de retirada: um endereço só é o destino, e quem mandou é a retirada */
+    const nome=deQuem(quem);let{ret,ent}=x;
+    if(ret&&!ent&&!new RegExp(RETIRA.source,'i').test(' '+t)&&(LUGAR.test(ret)||/\d/.test(ret))){ent=ret;ret=''}
+    if(!ret&&nome&&COMERCIO.test(nome))ret=nome;
+    return{...x,ret,ent,cat:'grupo'}}
   let ent=x.ent;
   if(!ent||tem(ent,loja.nome)){
     /* tira o nome do comércio, valor e palavras de conversa; o que sobra é o destino */

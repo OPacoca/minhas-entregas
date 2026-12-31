@@ -1,10 +1,10 @@
-import{reais,virgula,numero,iso,dia,porExtenso,tempo,hora,quilometros,soma,periodo,faixa,partes,codifica,decodifica,gasto,separaComplemento,soComplemento,base,porNumero,encaixar,etiqueta,medias}from'./contas.js';
+import{reais,virgula,numero,iso,dia,porExtenso,tempo,hora,quilometros,soma,periodo,semana,faixa,partes,codifica,decodifica,gasto,separaComplemento,soComplemento,base,porNumero,encaixar,etiqueta,medias}from'./contas.js';
 import*as R from'./rotas.js';
 import{mostrar,enquadrar,seguir,mostrarRadares,trocaModo,aoMudarModo,modoAtual}from'./mapa.js';
 import{proxima,medir,projeta,rumoEm,rumoEntre,giro,metros}from'./navega.js';
 import*as G from'./gravador.js';
 import*as Rd from'./radares.js';
-import{juntaDias,somaDias,rendimento,medida,segDe}from'./financas.js';
+import{juntaDias,somaDias,rendimento,temAB}from'./financas.js';
 import{escolherLugar,cepDe}from'./busca.js';
 import{localizar,lerLink,enderecoPerto}from'./lugares.js';
 import{ruasDe,parecido}from'./ruas.js';
@@ -20,7 +20,7 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const NOME={moto:'moto',carro:'carro'};
 
 /* ---------- dados ---------- */
-const PADRAO={radar:true,som:true,key:'',city:'Amparo, SP',home:'',homeAt:null,depot:'',depotAt:null,dep:true,back:false,val:0,tipo:'',valores:[],use:'moto',pick:'carro',stop:3,cut:15,pay1:20,pay2:5,
+const PADRAO={radar:true,som:true,key:'',city:'Amparo, SP',home:'',homeAt:null,depot:'',depotAt:null,dep:true,back:false,val:0,tipo:'',valores:[],use:'moto',pick:'carro',stop:3,cut:15,pay1:20,pay2:5,payIfood:'3',payGrupo:'0',
   moto:{kml:35,fuel:'gasolina',price:6},carro:{kml:10,fuel:'gasolina',price:6}};
 function carregar(d){
   d=d||{};const c=d.cfg||{};
@@ -75,7 +75,7 @@ function ir(p,voltou){
     else if(p==='dia'||p==='separar'||!f)history.pushState({pg:p,f:f+1},'');
     else history.replaceState({pg:p,f},'')}
   pagina=p;document.querySelectorAll('.pg').forEach(e=>e.classList.toggle('on',e.id==='pg-'+p));
-  document.querySelectorAll('.barra button').forEach(b=>b.dataset.pg===(p==='dia'?'ganhos':p==='separar'?'rota':p)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  document.querySelectorAll('.barra button').forEach(b=>b.dataset.pg===(p==='dia'?'ganhos':p==='separar'||p==='rota'?'pacotes':p)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   if(p!=='pacotes')pararDitado();
   if(p!=='separar'&&ouveSep){ouveSep=false;vozSep?.stop()}
   if(p==='ajustes')preencher();
@@ -106,13 +106,15 @@ function linhaParada(i,n,extra=''){
 let ouvindo=false,ouvido='',convite=null;
 const recadoConta=()=>Nv.ligada()?Nv.fora()?`<div class="recado">Tem uma rota aberta no seu outro celular.<button class="link" data-act="assumir">Continuar neste celular</button></div>`:''
   :`<div class="recado">${Nv.usuario()?'Sua conta saiu da internet neste celular. Entre de novo para continuar guardando.':'Agora a conta é a mesma no celular e no computador. Entre com o usuário e a senha que você já usa.'}<button class="link" data-act="conta">Entrar na conta</button></div>`;
+/* dentro de Pacotes: a lista de hoje e a rota */
+const caminhos=at=>`<div class="troca caminhos" role="group" aria-label="Pacotes">${[['pacotes','pacote','Lista'],['rota','mapa','Rota']].map(([p,i,t])=>`<button data-pg="${p}" aria-pressed="${p===at}">${ic(i)}${t}</button>`).join('')}</div>`;
 function telaPacotes(){
   const n=S.items.length,pend=pendentes().length,el=$('#pg-pacotes');el.classList.toggle('tem',pend>0);
   const falta=!S.cfg.key?'Falta a chave do mapa. Sem ela o app não calcula rota nem tempo.':S.cfg.dep&&!(S.cfg.home&&S.cfg.depot)?'Falta o endereço de casa e do depósito para descontar o combustível da busca.':'';
   el.innerHTML=`
     <div class="topo"><div><h1>Pacotes</h1><p class="apoio">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p></div>
       ${n?`<div><div class="soma">${reais(soma(S.items.filter(i=>i.st!=='fail'),i=>i.val))}</div><p class="apoio" style="text-align:right">${n} ${n===1?'pacote':'pacotes'}</p></div>`:''}</div>
-    ${recadoConta()}
+    ${caminhos('pacotes')}${recadoConta()}
     ${falta?`<div class="recado">${falta}<button class="link" data-act="ajustes">Abrir ajustes</button></div>`:''}
     ${!falta&&convite&&!S.semConvite?`<div class="recado">Instale o app para abrir direto pela tela inicial, sem a barra do Chrome.<div class="dupla"><button class="link" data-act="instalar">Instalar</button><button class="link" data-act="depois">Agora não</button></div></div>`:''}
     ${porEmpresa(S.items).length>1?`<p class="contagem">${porEmpresa(S.items).map(([k,x])=>`<span>${selo(k)} ${x.n}</span>`).join('')}</p>`:''}
@@ -363,7 +365,7 @@ function confianca(){const p=pendentes(),b=p.filter(i=>i.fixo||i.prec==='numero'
 function telaRota(){
   const r=S.run,pg=$('#pg-rota'),el=$('#painel'),pend=pendentes();
   pg.classList.toggle('semrota',!r||r.semMapa||!Object.keys(r.trechos).length);pg.classList.toggle('guiando',!!r?.saiu);pg.classList.toggle('previa',!!r&&!r.saiu);
-  if(!r){el.innerHTML=`<div class="topo"><h1>Rota</h1></div><p class="apoio" style="margin-bottom:18px">${pend.length?'Os pacotes estão na lista. Falta calcular o caminho.':'Adicione os pacotes e o app monta o caminho, com tempo e ganho.'}</p><button class="bt azul" data-act="${pend.length?'ver-rota':'pacotes'}">${pend.length?ic('rota')+'Ver rota':ic('pacote')+'Adicionar pacotes'}</button>`;return}
+  if(!r){el.innerHTML=`<div class="topo"><h1>Pacotes</h1></div>${caminhos('rota')}<p class="apoio" style="margin-bottom:18px">${pend.length?'Os pacotes estão na lista. Falta calcular o caminho.':'Adicione os pacotes e o app monta o caminho, com tempo e ganho.'}</p><button class="bt azul" data-act="${pend.length?'ver-rota':'pacotes'}">${pend.length?ic('rota')+'Ver rota':ic('pacote')+'Adicionar pacotes'}</button>`;return}
   const x=numeros(),feitos=S.items.filter(i=>i.st==='done').length,atual=r.saiu?pend[0]:null;
   const semLugar=pend.filter(i=>!r.trechos[i.id]).length;
   const perdidos=semLugar&&!r.velha?`<div class="recado"><strong>${semLugar===1?'1 endereço não foi achado':semLugar+' endereços não foram achados'} no mapa.</strong> Por isso ${semLugar===1?'ficou':'ficaram'} no fim, fora da ordem. Toque para corrigir:${pend.filter(i=>!r.trechos[i.id]).slice(0,12).map(i=>`<button class="link" data-act="abrir" data-id="${i.id}">${i.num?etiqueta(i)+' ':''}${esc(i.addr)}</button>`).join('')}</div>`:'';
@@ -378,7 +380,7 @@ function telaRota(){
       <div class="total"><dt>Limpo</dt><dd class="${x.limpo<0?'vermelho':'verde'}">${reais(x.limpo)}</dd></div></dl>`;
   const outro=r.veh==='moto'?'carro':'moto',dif=x.kmFalta*(porKm(outro)-porKm(r.veh)),compara=`<p class="compara">${Math.abs(dif)<.01?`De ${outro} daria o mesmo.`:`De ${outro} sobrariam <strong class="${dif>0?'vermelho':'verde'}">${reais(Math.abs(dif))} a ${dif>0?'menos':'mais'}</strong>.`}</p>`;
   const lista=`<ol class="paradas">${S.items.map((i,k)=>linhaParada(i,k+1,i===atual?'prox':'')).join('')}</ol>`;
-  if(!r.saiu)el.innerHTML=`${recados}${perdidos}
+  if(!r.saiu)el.innerHTML=`${caminhos('rota')}${recados}${perdidos}
     ${r.semMapa?`<h1>${pend.length} entregas</h1>`:`<div class="tempo"><div><b>${tempo(x.seg)}</b></div><div><strong>${quilometros(x.kmFalta)}</strong><p class="apoio">Termina às ${hora(Date.now()+x.seg*1000)}</p></div></div>`}
     ${r.semMapa?'':confianca()}
     <div class="paradas-n"><span>${paradasN(pend)}</span><button class="refaz" data-act="refazer">${ic('refaz')}Refazer rota</button></div>
@@ -387,7 +389,7 @@ function telaRota(){
   else if(atual){
     const p=partes(atual.addr),modo=r.veh==='carro'?'driving':'two-wheeler',casa=destaCasa(atual,pend),varios=casa.length>1,emps=[...new Set(casa.map(i=>i.tipo).filter(temNome))];
     const gm=d=>`https://www.google.com/maps/dir/?api=1&travelmode=${modo}&dir_action=navigate&destination=${d}`;
-    el.innerHTML=`${recados}<div class="andamento"><span>${feitos} de ${S.items.length} entregues</span><span class="verde">${reais(x.feito)}</span></div><div class="trilho"><i style="width:${(S.items.length-pend.length)/S.items.length*100}%"></i></div>
+    el.innerHTML=`${caminhos('rota')}${recados}<div class="andamento"><span>${feitos} de ${S.items.length} entregues</span><span class="verde">${reais(x.feito)}</span></div><div class="trilho"><i style="width:${(S.items.length-pend.length)/S.items.length*100}%"></i></div>
     <div class="faixa-empresa" style="--c:${emps.length===1?cor(emps[0],S.cfg.valores):'var(--asfalto)'}">${varios&&casa.every(i=>i.num===atual.num)?`<b class="etq">#${atual.num}</b>`:etq(atual)}${varios?`<strong>${casa.length} pacotes</strong>${emps.length===1?`<span>da ${esc(emps[0])}</span>`:''}`:emps.length?`<span>Pacote da</span><strong>${esc(emps[0])}</strong>`:'<span>Pega este pacote na bag</span>'}</div>
     <div class="placa"><div><span class="rua">${esc(p.rua)}</span><span class="n">${esc(p.n)}</span>${p.bairro||legenda(atual)?`<span class="bairro">${esc(p.bairro||legenda(atual))}</span>`:''}${!varios&&atual.comp?`<span class="comp">${esc(atual.comp)}</span>`:''}</div></div>
     ${juntos(casa)}
@@ -467,8 +469,8 @@ const contaTotal=(x,det)=>`<dl class="conta">
 function quadro(x){const h=x.seg/3600,okKm=x.km>.5&&x.ganhoKm>0,okH=x.seg>120&&x.ganhoSeg>0,c=(v,t)=>`<div><b>${v}</b><span>${t}</span></div>`;if(!okKm&&!okH)return'';
   return`<div class="placar-dl">${okKm?c(reais(x.ganhoKm/x.km),'ganho por km'):''}${okH?c(reais(x.ganhoSeg/h),'ganho por hora'):''}${okKm&&x.ganhoKm===x.ganho?c(reais(x.limpo/x.km),'limpo por km'):''}${okH&&x.ganhoSeg===x.ganho?c(reais(x.limpo/h),'limpo por hora'):''}${c(quilometros(x.km),'rodados')}${x.seg>60?c(tempo(x.seg),'trabalhando'):''}</div>`}
 /* qual fonte rende mais */
-function rende(x){const l=rendimento(x);if(l.length<2)return'';const m=Math.max(...l.map(y=>y.porHora)),v=n=>n?reais(n):'–';
-  return`<div class="sec"><h2>O que rendeu mais</h2></div><table class="rende"><thead><tr><th></th><th>Por hora</th><th>Por km</th><th>Cada</th></tr></thead><tbody>${l.map(y=>`<tr class="${y.porHora===m&&m?'campeao':''}"><th>${y.nome}</th><td>${v(y.porHora)}</td><td>${v(y.porKm)}</td><td>${reais(y.media)}</td></tr>`).join('')}</tbody></table><p class="apoio" style="margin-bottom:18px">Ganho antes do combustível.${l.some(y=>y.k==='grupo'||y.k==='ifood')?' No Delivery conta só o tempo em corrida, sem a espera.':''}</p>`}
+function rende(x){const l=rendimento(x);if(!l.some(y=>y.porKm))return'';const m=l.length>1?Math.max(...l.map(y=>y.porKm)):0,fora=soma(l,y=>y.fora);
+  return`<div class="sec"><h2>O que rendeu mais</h2></div><table class="rende"><thead><tr><th></th><th>Distância</th><th>Por km</th><th>Cada</th></tr></thead><tbody>${l.map(y=>`<tr class="${y.porKm===m&&m?'campeao':''}"><th>${y.nome}</th><td>${y.km?quilometros(y.km):'–'}</td><td>${y.porKm?reais(y.porKm):'–'}</td><td>${reais(y.media)}</td></tr>`).join('')}</tbody></table><p class="apoio" style="margin-bottom:18px">${l.some(y=>y.dl)?'No Delivery, a distância é só da retirada até a entrega.':''}${l.some(y=>!y.dl)?' Nos pacotes, é a rota inteira.':''}${fora?` ${plural(fora,'corrida ficou','corridas ficaram')} de fora, sem os dois endereços no mapa.`:''}</p>`}
 const secao=(tit,lado,html)=>`<details class="secao" open><summary><h2>${tit}</h2><span>${lado}</span></summary>${html}</details>`;
 function telaDia(soConta){
   const x0=todosJuntos().find(x=>x.date===diaAberto),el=$('#dia-txt');if(!x0)return ir('ganhos');
@@ -508,17 +510,21 @@ function detalhePacotes(d,pg){
   ${d.aberto?'':'<button class="link vermelho" data-act="apagar-dia">Apagar os pacotes deste dia</button>'}`}
 /* corridas de uma fonte, uma por uma */
 function detalheDl(k,x){
-  const l=x[k].slice().sort((a,b)=>(a.n||0)-(b.n||0)||a.em-b.em),g=soma(l,c=>c.val),pin=l.filter(c=>medida(c)&&c.val),km=soma(pin,c=>c.km||0),kmT=soma(l,c=>c.km||0),h=soma(pin,c=>segDe(c)/3600),taxa=x.kmD?x.dl/x.kmD:0,gp=soma(pin,c=>c.val),dur=l.filter(c=>c.pegou),falta=l.filter(c=>!c.val).length;
+  const l=x[k].slice().sort((a,b)=>(a.n||0)-(b.n||0)||a.em-b.em),g=soma(l,c=>c.val),ab=l.filter(c=>temAB(c)&&c.val),km=soma(ab,c=>c.ab),falta=l.filter(c=>!c.val).length,cai=S.cfg[k==='ifood'?'payIfood':'payGrupo'],pg=+cai?semana(x.date,cai):null;
   return`<dl class="conta"><div><dt>${plural(l.length,'corrida','corridas')}</dt><dd>${reais(g)}</dd></div><div><dt>Média por corrida</dt><dd>${reais(g/(l.length-falta||1))}</dd></div>
-    ${dur.length?`<div><dt>Tempo médio com a mercadoria</dt><dd>${tempo(soma(dur,c=>(c.em-c.pegou)/1000)/dur.length)}</dd></div>`:''}
-    ${kmT>.1?`<div><dt>Km dessas corridas</dt><dd>${quilometros(kmT)}</dd></div>${km>.5?`<div><dt>Ganho por km</dt><dd>${reais(gp/km)}</dd></div>`:''}${h>.03?`<div><dt>Ganho por hora em corrida</dt><dd>${reais(gp/h)}</dd></div>`:''}<div><dt>Combustível dessas corridas</dt><dd>− ${reais(kmT*taxa)}</dd></div>`:''}</dl>
+    ${km?`<div><dt>Distância, da retirada até a entrega</dt><dd>${quilometros(km)}</dd></div><div><dt>Ganho por km</dt><dd>${reais(soma(ab,c=>c.val)/km)}</dd></div>`:''}</dl>
+  <p class="compara">${pg?`Esse dinheiro cai na <strong>${diaSemana(pg.paga).toLowerCase()}, ${porExtenso(pg.paga)}</strong>${S.pagos[k+':'+pg.de]?', e você já marcou que recebeu':''}.`:'Pago na hora, no Pix ou em dinheiro.'}</p>
   ${falta?`<div class="recado">${plural(falta,'corrida está','corridas estão')} sem valor. Toque nela para colocar.</div>`:''}
   <ol class="paradas">${l.map((c,i)=>{const t=x.ts.find(t=>t.corridas.includes(c)),z=t.corridas.indexOf(c);return`<li><span class="num d${k}">#${c.n||i+1}</span><button class="par" data-act="valor-corrida" data-t="${t.inicio}" data-i="${z}"><span>${c.pin?`<span class="rua">${esc(c.e||'Corrida do iFood')}</span>${c.r&&c.r!=='aqui'?`<small>Pegou em ${esc(c.r)}</small>`:''}`:`${c.r?`<small>De ${esc(c.r)}${c.rb&&!c.r.includes(c.rb)?`, ${esc(c.rb)}`:''}</small>`:''}<span class="rua">${esc(c.e||(k==='ifood'?'Corrida do iFood':'Corrida do grupo'))}</span>${c.eb&&!c.e.includes(c.eb)?`<small>${esc(c.eb)}</small>`:''}`}
-    <small>${c.esq?'Colocada depois':c.pegou?`Pegou ${hora(c.pegou)}, entregou ${hora(c.em)}`:`Entregou ${hora(c.em)}`}</small>${medida(c)?`<small>${quilometros(c.km||0)} em ${tempo(segDe(c))}${c.val&&c.km>.3?`, ${reais(c.val/c.km)} por km`:''}</small>`:''}</span><span class="lado ${c.val?'':'aviso'}">${c.val?reais(c.val):'Pôr valor'}</span></button></li>`}).join('')}</ol><button class="link" data-act="faltou-dia" data-t="${k}">Colocar corrida que faltou</button>`}
+    <small>${c.esq?'Colocada depois':c.pegou?`Pegou ${hora(c.pegou)}, entregou ${hora(c.em)}`:`Entregou ${hora(c.em)}`}</small>${temAB(c)?`<small>${quilometros(c.ab)}${c.val?`, ${reais(c.val/c.ab)} por km`:''}</small>`:''}</span><span class="lado ${c.val?'':'aviso'}">${c.val?reais(c.val):'Pôr valor'}</span></button></li>`}).join('')}</ol><button class="link" data-act="faltou-dia" data-t="${k}">Colocar corrida que faltou</button>`}
 function folhaValorCorrida(t,i){const c=t.corridas[i];
-  abrirFolha(`<h2>Corrida #${c.n||i+1}</h2><p>${esc(c.r&&c.e?`${c.r} para ${c.e}`:c.e||c.r||'Sem endereço')}</p><form><div class="campo"><span>Valor</span><input id="vc" class="grande" inputmode="numeric" enterkeyhint="done" data-reais value="${c.val?virgula(c.val):''}"></div>${D.campoPosicao(t,c)}<div class="passos"><button class="bt faixa">Salvar corrida</button><button type="button" class="bt perigo">Apagar esta corrida</button></div></form>`);
+  abrirFolha(`<h2>Corrida #${c.n||i+1}</h2><form><label class="campo"><span>Retirou em</span><input id="vc-r" autocomplete="off" enterkeyhint="done" placeholder="Comércio ou rua e número" value="${esc(c.r||'')}"></label><label class="campo"><span>Entregou em</span><input id="vc-e" autocomplete="off" enterkeyhint="done" placeholder="Rua, número e bairro" value="${esc(c.e||'')}"></label><div class="campo"><span>Valor</span><input id="vc" class="grande" inputmode="numeric" enterkeyhint="done" data-reais value="${c.val?virgula(c.val):''}"></div>${D.campoPosicao(t,c)}<div class="passos"><button class="bt faixa">Salvar corrida</button><button type="button" class="bt perigo">Apagar esta corrida</button></div></form>`);
   D.ligaPosicao(t,c);
-  folha.querySelector('form').onsubmit=e=>{e.preventDefault();c.val=numero($('#vc').value);D.mover(t,c,+$('#d-pos').value);salvar();folha.close();telaDia(true)};
+  folha.querySelector('form').onsubmit=async e=>{e.preventDefault();const val=numero($('#vc').value),pos=+$('#d-pos').value,novo={r:$('#vc-r').value.trim(),e:$('#vc-e').value.trim()};let perdeu='';
+    /* endereço mudado: acha de novo no mapa, para a distância ficar certa */
+    for(const k of['r','e'])if(novo[k]!==(c[k]||'')){espera('Procurando o endereço');const p=novo[k]?await D.achar(novo[k]).catch(()=>null):null;espera();
+      c[k]=p?.txt?D.nomeLugar(p):novo[k];if(p?.at){c[k+'a']=D.ponto5(p);c[k+'b']=p.bairro||''}else{delete c[k+'a'];if(novo[k])perdeu=novo[k]}delete c.ab;delete c.abk}
+    c.val=val;D.mover(t,c,pos);salvar();folha.close();telaDia(true);setTimeout(()=>D.distancias(),300);if(perdeu)aviso(`Salvo, mas não achei no mapa: ${perdeu}. A distância dela fica de fora.`)};
   folha.querySelector('.perigo').onclick=()=>{t.corridas.splice(t.corridas.indexOf(c),1);[...t.corridas].sort((a,b)=>a.n-b.n).forEach((x,k)=>x.n=k+1);salvar();folha.close();telaDia(true)}}
 
 /* ---------- pacote entregue e não lançado, ou mudar um já guardado ---------- */
@@ -575,17 +581,24 @@ function folhaFaltou(data){
 function faltou(data,tipo){diaAberto=data;if(tipo!=='pacote')return D.esquecida(data,tipo);if(S.run?.saiu&&S.run.data===data){ir('rota');return folhaPacoteRota()}folhaPacoteDia(data)}
 
 /* ---------- ganhos ---------- */
+const diaSemana=s=>{const t=dia(s).toLocaleDateString('pt-BR',{weekday:'long'}).split('-')[0];return t[0].toUpperCase()+t.slice(1)};
 let mostraDias=30,perGanho=ehPC?'mes':'hoje';
 function telaGanhos(){
   const hoje=iso(),dias=todosOsDias();
-  const lotes={};
-  const por=d=>{const p=periodo(d,S.cfg);return lotes[p.de]??={...p,v:0,n:0,l:[]}};
-  por(hoje);dias.forEach(d=>{const p=por(d.date);p.v+=d.earned;p.n+=d.n;p.l.push(...(d.list||[]))});
-  const todos=Object.values(lotes).sort((a,b)=>a.paga.localeCompare(b.paga)),chega=todos.filter(p=>!S.pagos[p.de]&&(p.v>0||p.ate>=hoje));
-  const prox=chega[0],resto=chega.slice(1),pagos=todos.filter(p=>S.pagos[p.de]).reverse();
+  /* tudo o que ainda vai cair: pacotes por período, Delivery por semana quando não é pago na hora */
+  const lotes={},lote=(k,fonte,p)=>lotes[k]??={k,fonte,...p,v:0,n:0,l:[]};
+  dias.forEach(d=>{const q=periodo(d.date,S.cfg),p=lote(q.de,'pacotes',q);p.v+=d.earned;p.n+=d.n;p.l.push(...(d.list||[]))});
+  const juntos=todosJuntos();
+  for(const f of['ifood','grupo']){const cai=S.cfg[f==='ifood'?'payIfood':'payGrupo'];if(+cai)for(const x of juntos)for(const c of x[f]){const q=semana(x.date,cai),p=lote(f+':'+q.de,f,q);p.v+=c.val||0;p.n++}}
+  const NF={pacotes:['Pacotes','#143d9b'],ifood:['iFood','#c3161c'],grupo:['Grupo','#5a3a9c']},etF=p=>`<span class="empresa" style="--c:${NF[p.fonte][1]}">${NF[p.fonte][0]}</span>`,qtd=p=>p.fonte==='pacotes'?plural(p.n,'entrega','entregas'):plural(p.n,'corrida','corridas');
+  const todos=Object.values(lotes).filter(p=>p.v>0).sort((a,b)=>a.paga.localeCompare(b.paga)),chega=todos.filter(p=>!S.pagos[p.k]),pagos=todos.filter(p=>S.pagos[p.k]).reverse();
+  const emp=p=>porEmpresa((p.l||[]).filter(i=>!i.falhou));
   const quando=p=>{const n=Math.round((dia(p.paga)-dia(hoje))/864e5);return n===0?'cai hoje':n===1?'cai amanhã':n>1?`em ${n} dias`:n===-1?'era ontem':`há ${-n} dias`};
-  const receber=p=>p.v&&p.paga<=hoje;
-  const tudo=todosJuntos(),mes=hoje.slice(0,7),d6=new Date();d6.setDate(d6.getDate()-6);const sem0=iso(d6);
+  const receber=p=>p.v&&p.paga<=hoje,naHora=+S.cfg.payGrupo?0:soma(juntos.filter(x=>x.date.startsWith(hoje.slice(0,7))),x=>x.gG);
+  const pagamentos=`<div class="sec"><h2>Próximos pagamentos</h2>${chega.length?`<span>${reais(soma(chega,p=>p.v))}</span>`:''}</div>
+  ${chega.length?`<section class="holerite vem">${chega.map(p=>`<div class="cai"><div><strong class="${p.paga<hoje?'vermelho':''}">${diaSemana(p.paga)}, ${porExtenso(p.paga)}</strong> <small class="${p.paga<hoje?'vermelho':'apoio'}">${quando(p)}</small><p>${emp(p).length===1&&temNome(emp(p)[0][0])?selo(emp(p)[0][0]):etF(p)} ${qtd(p)}<br>de ${faixa(p)}</p></div><b>${reais(p.v)}</b>${emp(p).length>1?`<dl class="conta sub">${divisao(p.l)}</dl>`:''}${receber(p)?`<button class="bt verdao" data-act="recebi" data-p="${p.k}">${ic('ok')}Já recebi</button>`:''}</div>`).join('')}</section>`:'<p class="apoio" style="margin-bottom:14px">Nada para receber por enquanto.</p>'}
+  ${naHora?`<p class="compara">${etF({fonte:'grupo'})} você recebe na hora, no Pix ou em dinheiro. Neste mês já foram <strong>${reais(naHora)}</strong>.</p>`:''}`;
+  const tudo=juntos,mes=hoje.slice(0,7),d6=new Date();d6.setDate(d6.getDate()-6);const sem0=iso(d6);
   const noPer={hoje:x=>x.date===hoje,semana:x=>x.date>=sem0,mes:x=>x.date.startsWith(mes),tudo:()=>true}[perGanho],per=somaDias(tudo.filter(noPer));
   const comRota=dias.filter(d=>d.date.startsWith(mes)&&d.rotas?.length),kmV=v=>soma(comRota,d=>soma(d.rotas.filter(r=>r.veh===v),r=>r.km)),usa=kmV('moto')>=kmV('carro')?'moto':'carro',outro=usa==='moto'?'carro':'moto';
   const dM=comRota.length?soma(comRota,d=>gasto(d,outro).rota-gasto(d).rota):0;
@@ -594,22 +607,17 @@ function telaGanhos(){
   $('#pg-ganhos').innerHTML=`<div class="topo"><h1>Ganhos</h1></div>
   <div class="troca tres" role="group" aria-label="Período">${[['hoje','Hoje'],['semana','7 dias'],['mes','Este mês'],...(ehPC?[['tudo','Tudo']]:[])].map(([k,t])=>`<button data-act="per-ganho" data-v="${k}" aria-pressed="${perGanho===k}">${t}</button>`).join('')}</div>
   ${per.n||per.km>.2?`${contaTotal(per)}${quadro(per)}${rende(per)}${seMes}${perGanho==='hoje'?`<button class="bt azul" data-act="dia" data-d="${hoje}" style="margin-bottom:22px">Ver o dia detalhado</button>`:''}`:`<p class="apoio" style="margin:6px 0 24px">${perGanho==='hoje'?'Nada feito hoje ainda. Quando você entregar um pacote ou fizer uma corrida, aparece aqui.':'Nada guardado neste período.'}</p>`}
+  ${pagamentos}
   ${tudo.length?`<div class="sec"><h2>Dia a dia</h2></div>
   <div class="semana">${sem.map(d=>`<button data-act="dia" data-d="${d.s}" ${d.v?'':'disabled'}>${d.v?`<b>${Math.round(d.v)}</b>`:''}${d.v?['i','g','p'].map(k=>d[k]?`<i class="${k}" style="height:${d[k]/max*66}%"></i>`:'').join(''):'<i class="zero"></i>'}${d.s===hoje?'hoje':d.l}</button>`).join('')}</div>
   <p class="cores"><span class="p">Pacotes</span><span class="g">Grupo</span><span class="i">iFood</span></p>
   ${tudo.slice(0,mostraDias).map(d=>`<button class="lote" data-act="dia" data-d="${d.date}"><span><strong>${porExtenso(d.date)}</strong>${d.aberto?' <span class="apoio">em andamento</span>':''}<br><span class="apoio">${[d.nP?plural(d.nP,'pacote','pacotes'):'',d.grupo.length?d.grupo.length+' grupo':'',d.ifood.length?d.ifood.length+' iFood':''].filter(Boolean).join(', ')||quilometros(d.km)}</span><br><span class="apoio">${[d.seg>120?`${reais(d.ganho/(d.seg/3600))}/h`:'',d.km>.5?`${reais(d.ganho/d.km)}/km`:''].filter(Boolean).join(', ')}</span></span><span class="v"><span>${reais(d.ganho)}<small class="apoio">gastou ${reais(d.gasto)}</small><small class="${d.limpo<0?'vermelho':'verde'}">limpo ${reais(d.limpo)}</small></span>${ic('seta')}</span></button>`).join('')}${tudo.length>mostraDias?'<button class="link" data-act="mais-dias">Mostrar mais dias</button>':''}`:''}
   <button class="link" data-act="faltou">Lançar entrega ou corrida que faltou</button>
-  <div class="sec"><h2>Pagamento dos pacotes</h2></div>
-  ${prox?`<section class="holerite"><div class="quando"><span>Pagamento de ${porExtenso(prox.paga)}</span><span class="${prox.paga<hoje?'vermelho':''}">${quando(prox)}</span></div>
-    <p class="quanto">${reais(prox.v)}</p><p class="apoio">${prox.n} ${prox.n===1?'entrega':'entregas'} de ${faixa(prox)}</p>
-    ${divisao(prox.l)?`<dl class="conta sub">${divisao(prox.l)}</dl>`:''}
-    ${receber(prox)?`<button class="bt verdao" data-act="recebi" data-p="${prox.de}">${ic('ok')}Já recebi</button>`:''}</section>`:''}
-  ${resto.map(p=>`<div class="lote"><div><p class="d">Pagamento de ${porExtenso(p.paga)}</p><p class="apoio">${p.n} ${p.n===1?'entrega':'entregas'} de ${faixa(p)}</p></div><div class="v">${reais(p.v)}${receber(p)?`<br><button class="link" data-act="recebi" data-p="${p.de}">Já recebi</button>`:''}</div></div>`).join('')}
-  ${pagos.length?`<div class="sec"><h2>Já recebidos</h2></div>${pagos.slice(0,12).map(p=>`<div class="lote"><div><p class="d">${porExtenso(p.paga)}</p><p class="apoio">${faixa(p)}</p></div><div class="v">${reais(p.v)}<br><button class="link" data-act="desfaz" data-p="${p.de}">Desfazer</button></div></div>`).join('')}`:''}`;
+  ${pagos.length?`<div class="sec"><h2>Já recebidos</h2></div>${pagos.slice(0,12).map(p=>`<div class="lote"><div><p class="d">${porExtenso(p.paga)} ${etF(p)}</p><p class="apoio">${faixa(p)}</p></div><div class="v">${reais(p.v)}<br><button class="link" data-act="desfaz" data-p="${p.k}">Desfazer</button></div></div>`).join('')}`:''}`;
 }
 
 /* ---------- ajustes ---------- */
-const TXT=['key','city','use','pick'],INT=['stop','cut','pay1','pay2'],VEI=['moto','carro'];
+const TXT=['key','city','use','pick','payIfood','payGrupo'],INT=['stop','cut','pay1','pay2'],VEI=['moto','carro'];
 function preencher(){
   for(const k of[...TXT,...INT])$('#c-'+k).value=S.cfg[k];
   for(const k of['dep','back','radar','som'])$('#c-'+k).checked=S.cfg[k];
@@ -761,7 +769,7 @@ const FAZ={
       await Nv.sair()}
     localStorage.removeItem(SESSAO);trancar();desenhar()}
 };
-document.addEventListener('click',e=>{const p=e.target.closest('[data-pg]');if(p)return ir(p.dataset.pg);const b=e.target.closest('[data-act]');if(b)FAZ[b.dataset.act]?.(b)});
+document.addEventListener('click',e=>{const p=e.target.closest('[data-pg]');if(p)return ir(p.dataset.pg==='pacotes'&&p.closest('.barra')&&S.run?.saiu&&!['rota','pacotes','separar'].includes(pagina)?'rota':p.dataset.pg);const b=e.target.closest('[data-act]');if(b)FAZ[b.dataset.act]?.(b)});
 
 /* ---------- conta ---------- */
 /* LOGIN guarda só a conferência da senha, para abrir o app sem internet */
@@ -950,6 +958,7 @@ if(ehPC){
 function iniciaPC(manter){const y=scrollY;if(pc.mostra(manter)){telaGanhos();if(pc.qual()==='dia'){const l=todosJuntos();diaAberto=manter&&l.some(x=>x.date===diaAberto)?diaAberto:l[0].date;ir('dia')}if(manter)scrollTo(0,y)}}
 if(ehPC){history.replaceState(null,'');trancar();iniciaPC()}else{
 mascara(document);trancar();preencher();history.replaceState(null,'');ir('pacotes');if(S.run?.saiu||S.turno){ir(S.run?.saiu?'rota':'delivery');ligarGravador();G.agora()}}
+if(!ehPC)setTimeout(()=>D.distancias(),6000);
 /* conta: o que muda aqui sobe, o que mudou em outro aparelho desce */
 Nv.ligar({S:()=>S,vazio:()=>carregar(),pc:ehPC,
   livre:()=>!document.querySelector('dialog[open]')&&(esperaConta||!$('#espera').classList.contains('on')||$('#login').classList.contains('on'))&&!refazendo,

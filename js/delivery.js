@@ -8,13 +8,13 @@ import*as R from'./rotas.js';
 import*as G from'./gravador.js';
 import{mostrar}from'./mapa.js';
 import{localizar,lerLink,enderecoPerto}from'./lugares.js';
-import{medida,segDe}from'./financas.js';
 import{ruasDe,procurarRua,procurarBairro,procurarLoja,parecido}from'./ruas.js';
 import{entender,lerMensagem,valorDo,precoGrupo,guardarPreco,mesmo,ordenar,tabelaReta}from'./corridas.js';
 
 const CAT={grupo:{n:'Grupo',cor:'#5a3a9c'},ifood:{n:'iFood',cor:'#c3161c'}};
 export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirFolha,perguntar,gps,porKm,comCidade,lugarNoMapa,Voz,pagina,ir,ligarGravador,apaga,painelNav,mascara}){
   const T=()=>dados().turno,cfg=()=>dados().cfg;
+  const SEM='Endereço a confirmar';
   const selo=c=>`<span class="empresa" style="--c:${CAT[c].cor}">${CAT[c].n}</span>`;
   const corrida=k=>T()?.corridas.find(c=>c.id===k.slice(0,-1)),ehRet=k=>k.endsWith('r'),ponto=k=>corrida(k)?.[ehRet(k)?'ret':'ent'],pino=()=>T()?.corridas.find(c=>c.pin&&c.st!=='feita');
   const abertas=()=>T().corridas.filter(c=>c.st!=='feita'),feitas=()=>T().corridas.filter(c=>c.st==='feita');
@@ -102,7 +102,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   /* o turno como fica guardado */
   const pt=p=>p?.at?.map(v=>+v.toFixed(5));
   const ficha=(t,fim)=>{const c=contas(t,fim);return{data:t.data,inicio:t.inicio,fim,veh:t.veh,km:+c.km.toFixed(3),est:+t.gps.est.toFixed(3),gas:+c.gas.toFixed(3),linha:t.gps.pts.length>1?codifica(t.gps.pts):'',
-    corridas:c.f.map(x=>({n:x.n,cat:x.cat,...(x.pin?{pin:1}:{}),...(x.km>0?{km:+x.km.toFixed(3)}:{}),...(x.seg?{seg:x.seg}:{}),st:'feita',val:x.val,r:nome(x.ret),e:nome(x.ent),rb:x.ret?.bairro||'',eb:x.ent?.bairro||'',ra:pt(x.ret),ea:pt(x.ent),criada:x.criada||0,pegou:x.pegou||0,em:x.em}))}};
+    corridas:c.f.map(x=>({n:x.n,cat:x.cat,...(x.pin?{pin:1}:{}),...(x.km>0?{km:+x.km.toFixed(3)}:{}),...(x.seg?{seg:x.seg}:{}),...(x.ab?{ab:x.ab,abk:x.abk}:{}),st:'feita',val:x.val,r:nome(x.ret),e:nome(x.ent),rb:x.ret?.bairro||'',eb:x.ent?.bairro||'',ra:pt(x.ret),ea:pt(x.ent),criada:x.criada||0,pegou:x.pegou||0,em:x.em}))}};
   const turnos=()=>{const t=T();return[...(t&&(t.corridas.some(c=>c.st==='feita')||t.gps.km>.2)?[{...ficha(t,Date.now()),aberto:true}]:[]),...dados().turnos]};
   async function encerrar(){
     const ab=abertas().length;await G.agora();
@@ -118,7 +118,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   function vivo(){if(T()&&pagina()==='delivery'&&$('#dl-placar'))placar()}
   setInterval(vivo,20000);
   const linhaParada=(k,i,eta)=>{const c=corrida(k),p=ponto(k);return`<li><span class="num ${i?'':'prox'}">#${c.n}</span><button class="par" data-act="dl-abrir" data-id="${c.id}"><span><small class="oque">${ehRet(k)?'Retirar':'Entregar'}</small><span class="rua">${esc(p.txt)}</span>${selo(c.cat)}${p.comp?`<small class="comp">${esc(p.comp)}</small>`:''}<small>${esc(p.end||(p.bairro&&!p.txt.includes(p.bairro)?p.bairro:''))}</small>${p.at?'':'<small class="aviso">Não achei no mapa. Toque para corrigir</small>'}</span><span class="lado">${eta?hora(eta):''}${ehRet(k)?'':`<small>${c.val?reais(c.val):'sem valor'}</small>`}</span></button></li>`};
-  const feitaLi=c=>`<li class="feita${c.val?'':' falta'}"><span class="num ok">#${c.n}</span><button class="par" data-act="dl-abrir" data-id="${c.id}"><span><span class="rua">${c.pin?esc(c.ent?.txt||'Corrida do iFood'):c.ret.txt&&c.ent.txt?`${esc(c.ret.txt)} para ${esc(c.ent.txt)}`:esc(c.ent.txt||c.ret.txt||'Corrida')}</span>${selo(c.cat)}${c.pin||c.seg?`<small>${quilometros(c.km||0)} em ${tempo(c.seg||(c.em-c.pegou)/1000)}${c.val&&c.km>.3?`, ${reais(c.val/c.km)} por km`:''}</small>`:c.esq?'<small>Colocada depois</small>':''}</span><span class="lado">${hora(c.em)}<small class="${c.val?'':'aviso'}">${c.val?reais(c.val):'Pôr valor'}</small></span></button></li>`;
+  const feitaLi=c=>`<li class="feita${c.val?'':' falta'}"><span class="num ok">#${c.n}</span><button class="par" data-act="dl-abrir" data-id="${c.id}"><span><span class="rua">${c.pin?esc(c.ent?.txt||'Corrida do iFood'):c.ret.txt&&c.ent.txt?`${esc(c.ret.txt)} para ${esc(c.ent.txt)}`:esc(c.ent.txt||c.ret.txt||'Corrida')}</span>${selo(c.cat)}${c.ab>.05?`<small>${quilometros(c.ab)} da retirada à entrega${c.val?`, ${reais(c.val/c.ab)} por km`:''}</small>`:c.esq?'<small>Colocada depois</small>':''}</span><span class="lado">${hora(c.em)}<small class="${c.val?'':'aviso'}">${c.val?reais(c.val):'Pôr valor'}</small></span></button></li>`;
   function tela(){
     const el=$('#dl-txt'),pg=$('#pg-delivery'),t=T(),S=dados();
     if(!t){pg.className='pg on semrota';return parado(el)}
@@ -159,9 +159,18 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       ${m.length?`<div class="sec"><h2>Este mês</h2></div><dl class="conta">${['grupo','ifood'].filter(x=>por(x).length).map(x=>`<div><dt>${selo(x)} ${por(x).length} ${por(x).length===1?'corrida':'corridas'}</dt><dd>${reais(soma(por(x),y=>y.val))}</dd></div>`).join('')}<div><dt>Combustível, ${quilometros(soma(m,t=>t.km))}</dt><dd>− ${reais(gas)}</dd></div><div class="total"><dt>Limpo</dt><dd class="${ganho<gas?'vermelho':'verde'}">${reais(ganho-gas)}</dd></div></dl>${medias({ganho,limpo:ganho-gas,km:soma(m,t=>t.km),seg:h*3600,n:c.length},'corrida')}${porTipo(c)}`:''}
       ${S.turnos.length?`<div class="sec"><h2>Turnos</h2></div>${S.turnos.slice(0,40).map((t,i)=>`<button class="lote" data-act="dia" data-d="${t.data}"><span><strong>${porExtenso(t.data)}</strong><br><span class="apoio">${tempo((t.fim-t.inicio)/1000)}, ${quilometros(t.km)}, ${t.corridas.length} ${t.corridas.length===1?'corrida':'corridas'}</span></span><span class="v">${reais(soma(t.corridas,x=>x.val))}${ic('seta')}</span></button>`).join('')}`:''}`;
   }
-  /* iFood por pino tem km e tempo próprios; do grupo, a média por corrida */
-  const porTipo=l=>['grupo','ifood'].map(x=>{const a=l.filter(c=>c.cat===x&&c.val>0);if(!a.length)return'';const p=a.filter(c=>medida(c)&&c.km>.1),km=soma(p,c=>c.km),h=soma(p,c=>segDe(c)/3600);
-    return`<p class="compara">${selo(x)} média de <strong>${reais(soma(a,c=>c.val)/a.length)}</strong> por corrida${km?`, ${reais(soma(p,c=>c.val)/km)} por km${h>.02?` e ${reais(soma(p,c=>c.val)/h)} por hora em corrida`:''}`:''}.</p>`}).join('');
+  const porTipo=l=>['grupo','ifood'].map(x=>{const a=l.filter(c=>c.cat===x&&c.val>0);if(!a.length)return'';const p=a.filter(c=>c.ab>.05),km=soma(p,c=>c.ab);
+    return`<p class="compara">${selo(x)} média de <strong>${reais(soma(a,c=>c.val)/a.length)}</strong> por corrida${km?`, <strong>${reais(soma(p,c=>c.val)/km)}</strong> por km de distância`:''}.</p>`}).join('');
+  /* distância de cada corrida pela rua, da retirada até a entrega. Calcula uma vez e guarda; as antigas também */
+  let contando=false;
+  async function distancias(){
+    if(contando||!cfg().key||navigator.onLine===false)return;contando=true;let n=0,mudou=false;R.usarChave(cfg().key);
+    try{for(const c of[...(T()?.corridas||[]).filter(c=>c.st==='feita'),...dados().turnos.flatMap(t=>t.corridas)]){
+      const a=c.ra||pt(c.ret),b=c.ea||pt(c.ent);if(!a||!b||c.ent?.prec==='bairro')continue;const k=a+';'+b;if(c.abk===k)continue;if(n++>=40)break;
+      const x=R.reta(a,b)<.03?{trechos:[{km:0}]}:await R.caminho([a,b]);if(x.aprox)break;c.ab=+x.trechos[0].km.toFixed(2);c.abk=k;mudou=true}}
+    catch(e){console.warn(e)}
+    contando=false;if(!mudou)return;salvar();
+    if(document.querySelector('dialog[open]')||!['ganhos','dia','delivery'].includes(pagina()))return;const y=scrollY;if(pagina()==='delivery')tela();else ir(pagina(),true);scrollTo(0,y)}
   /* ---------- falar ---------- */
   function ouvir(titulo,dica,usa){
     if(!Voz)return aviso('Este navegador não tem ditado. Abra no Chrome.');
@@ -179,13 +188,13 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   /* esq: corrida que já foi feita e não foi lançada: {t: turno, vivo} */
   function formulario(c,x={},esq=null){
     const S=dados(),novo=!c;let cat=c?.cat||x.cat||S.ultCat||'grupo',mexeuVal=!!(c?.val||x.val);
-    let semValor=!!c,pulou=false;const P={ret:c?.ret||null,ent:c?.ent||null},vez={ret:0,ent:0},busca={};
+    let semValor=!!c,pulou=false,semDestino=false;const P={ret:c?.ret||null,ent:c?.ent||null},vez={ret:0,ent:0},busca={};
     const usadas=S.comercios.slice(0,8);
     const campo=(k,t,v)=>`<div class="campo"><span>${t}</span><div class="com-mic"><input id="d-${k}" value="${esc(v)}" placeholder="${k==='ret'?'Comércio, rua, bairro ou link':'Rua e número, bairro ou link'}" autocomplete="off" enterkeyhint="done" aria-label="${t}">${Voz?`<button type="button" class="bt" data-mic="${k}" aria-label="Falar: ${t}">${ic('mic')}</button>`:''}</div><button type="button" class="link aqui" data-aqui="${k}">${ic('mira')}Estou aqui agora</button>${k==='ret'&&usadas.length?`<div class="chips lojas">${usadas.map((l,i)=>`<button type="button" data-loja="${i}">${esc(l.nome)}</button>`).join('')}</div>`:''}<div id="d-${k}-st" class="achado" role="status"></div></div>`;
     abrirFolha(`<h2>${esq?'Corrida que faltou':novo?'Nova corrida':'Corrida #'+c.n}</h2><form>
       ${novo&&!esq&&!x.ret&&!x.ent?`<button type="button" class="bt" data-act="dl-colar" style="margin-bottom:16px">${ic('colar')}Colar mensagem do grupo</button>`:''}
       <div class="troca" role="group" aria-label="De onde veio">${Object.entries(CAT).map(([k,v])=>`<button type="button" data-cat="${k}" aria-pressed="${k===cat}">${v.n}</button>`).join('')}</div>
-      ${campo('ret','Retirar em',c?.ret.txt??x.ret??'')}${campo('ent','Entregar em',c?.ent.txt??x.ent??'')}
+      ${campo('ret','Retirar em',c?.ret.txt??x.ret??'')}${campo('ent','Entregar em',c?.ent.falta?'':c?.ent.txt??x.ent??'')}
       <div id="d-perguntas"></div>
       <div class="campo"><span>Valor da corrida</span><div class="com-mic"><input id="d-val" inputmode="numeric" enterkeyhint="done" data-reais aria-label="Valor da corrida" value="${c?.val||x.val?virgula(c?.val||x.val):''}">${Voz?`<button type="button" class="bt" id="d-val-mic" aria-label="Falar o valor">${ic('mic')}</button>`:''}</div><small id="d-dica" role="status"></small></div>
       ${esq?campoPosicao(esq.t):c?.st==='feita'?campoPosicao(T(),c):''}
@@ -223,7 +232,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       $('#d-dica').textContent=!g.v?'':v!==g.v?`Pela tabela seria ${reais(g.v)}.`:mesmo(a,b)?`Tabela: ${b}.`:g.de==='ret'?`Vale o bairro da retirada, ${a}, que é maior que ${b} (${reais(g.b)}).`:`Tabela: ${b}.`}
     async function resolver(k){
       const e=$(`#d-${k}`),t=e.value.trim(),meu=++vez[k];if(P[k]&&P[k].txt===t)return;
-      if(!t){P[k]=null;busca[k]=null;status(k);return preco()}
+      if(!t){if(P[k]?.falta)return;P[k]=null;busca[k]=null;status(k);return preco()}
       const w=busca[k]=achar(t);status(k);const p=await w;if(meu!==vez[k])return;busca[k]=null;P[k]=p;if(!$(`#d-${k}`))return;if(p?.txt&&p.txt!==t)$(`#d-${k}`).value=p.txt;status(k);preco()}
     async function noMapa(k){const p=P[k],txt=$(`#d-${k}`).value.trim();
       const l=await lugarNoMapa(p?.at?'Confira o lugar':`Onde fica ${esc(txt)}?`,p?.at?p.end||txt:/\d/.test(txt)?txt:'',p?.at||null);if(!l)return;
@@ -242,14 +251,15 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     preco();
     const fechar=()=>{folha.close();if(!T())return;planejar()};
     folha.querySelector('form').onsubmit=async e=>{e.preventDefault();
-      for(const k of['ret','ent'])if(!$(`#d-${k}`).value.trim()){if(esq){P[k]={txt:'',at:null,bairro:''};continue}aviso(k==='ret'?'Falta onde retirar.':'Falta onde entregar.');return $(`#d-${k}`).focus()}
+      for(const k of['ret','ent'])if(!$(`#d-${k}`).value.trim()){if(esq){P[k]={txt:'',at:null,bairro:''};continue}if(k==='ent'&&cat==='grupo'){if(semDestino){P.ent={txt:SEM,at:null,bairro:'',falta:true};$('#toast').classList.remove('on');continue}semDestino=true;aviso('Sem o destino. Coloque pelo menos o bairro, ou toque de novo para pegar assim e pôr o endereço na retirada.');return $('#d-ent').focus()}
+        aviso(k==='ret'?'Falta onde retirar.':'Falta onde entregar.');return $(`#d-${k}`).focus()}
       const bt=folha.querySelector('.passos .faixa');bt.disabled=true;
       resolver('ret');resolver('ent');await Promise.all([busca.ret,busca.ent]);await 0;bt.disabled=false;if(!folha.open||(!T()&&!esq))return;
       if(esq&&!P.ret?.txt&&!P.ent?.txt&&!numero(val.value))return aviso('Coloque pelo menos o endereço ou o valor.');
       for(const k of['ret','ent'])if(!P[k])return;
       const q=['ret','ent'].find(k=>P[k].opcoes&&!pulou);if(q){pulou=true;return aviso('Confirme qual é o comércio na lista, ou toque de novo para seguir sem o ponto no mapa.')}
       preco();const v=numero(val.value),fp=faltam(),fv=fp.filter(q=>!q.b||!(resp[q.b]>0));
-      if((fv.length||!v)&&!semValor){semValor=true;aviso(fv.length?'Responda o que está em amarelo. É só na primeira vez de cada bairro.':'Falta o valor. Se não souber agora, toque de novo em Pôr na rota.');return(fv.length?$('#d-perguntas').querySelector(`[data-i="${fp.indexOf(fv[0])}"]`):val).focus()}
+      if((fv.length||!v)&&!semValor&&!P.ent.falta){semValor=true;aviso(fv.length?'Responda o que está em amarelo. É só na primeira vez de cada bairro.':'Falta o valor. Se não souber agora, toque de novo em Pôr na rota.');return(fv.length?$('#d-perguntas').querySelector(`[data-i="${fp.indexOf(fv[0])}"]`):val).focus()}
       for(const q of fp)if(q.b&&resp[q.b]>0)guardarPreco(S.precos,q.b,resp[q.b]);
       S.ultCat=cat;
       const li=S.comercios.findIndex(l=>l.nome===P.ret.txt);if(li>0)S.comercios.unshift(...S.comercios.splice(li,1));
@@ -282,7 +292,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     t.corridas=l;if(t.gps)t.n=Math.max(t.n,l.length)}
   function por({t,vivo:v},x,k){const c=v?{id:Date.now().toString(36),...x,st:'feita',criada:0,pegou:0,esq:1}:{cat:x.cat,st:'feita',val:x.val,r:nome(x.ret),e:nome(x.ent),rb:x.ret.bairro||'',eb:x.ent.bairro||'',ra:pt(x.ret),ea:pt(x.ent),criada:0,pegou:0,esq:1};
     t.corridas.push(c);c.n=0;const l=t.corridas.filter(y=>y!==c);l.forEach((y,i)=>{if(!y.n)y.n=i+1});c.n=-1;mover(t,c,k);
-    const S=dados();if(!v&&!S.turnos.includes(t)){S.turnos.push(t);S.turnos.sort((a,b)=>b.inicio-a.inicio)}salvar();aviso(`Colocada como #${c.n}.`)}
+    const S=dados();if(!v&&!S.turnos.includes(t)){S.turnos.push(t);S.turnos.sort((a,b)=>b.inicio-a.inicio)}salvar();setTimeout(distancias,800);aviso(`Colocada como #${c.n}.`)}
   const depoisDeMexer=t=>{if(pagina()==='delivery')tela();else ir('dia')};
   /* acha o turno do dia, ou cria um só com as corridas, sem tempo nem km */
   function esquecida(data,cat){const S=dados();let t=T()?.data===data?T():null;
@@ -330,14 +340,15 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   }
   /* ---------- pegou, mas só sabe o bairro da entrega: pergunta o endereço ---------- */
   function perguntaEndereco(c){
-    abrirFolha(`<h2>Qual é o endereço da entrega?</h2><p>Você colocou só ${esc(c.ent.txt)}. Agora que pegou, fale a rua e o número.</p><form>
+    abrirFolha(`<h2>Qual é o endereço da entrega?</h2><p>${c.ent.falta?'A mensagem veio sem destino.':`Você colocou só ${esc(c.ent.txt)}.`} Agora que pegou, fale a rua e o número.</p><form>
       <div class="campo"><div class="com-mic"><input id="q-end" placeholder="Rua e número" autocomplete="off" enterkeyhint="done" aria-label="Endereço da entrega">${Voz?`<button type="button" class="bt faixa" id="q-mic" aria-label="Falar o endereço">${ic('mic')}</button>`:''}</div></div>
-      <div class="passos"><button class="bt faixa">Usar este endereço</button><button type="button" class="bt" data-f="depois">Seguir só com o bairro</button></div></form>`);
+      <div class="passos"><button class="bt faixa">Usar este endereço</button><button type="button" class="bt" data-f="depois">${c.ent.falta?'Pôr depois':'Seguir só com o bairro'}</button></div></form>`);
     const usa=async t=>{if(!t.trim())return $('#q-end').focus();folha.close();espera('Procurando o endereço');let p=await achar(t).catch(()=>null);espera();
-      if(!p?.at){const l=await lugarNoMapa('Onde fica a entrega?',t,null);if(!l)return perguntaEndereco(c);p={txt:l.texto,at:l.at,prec:'voce',bairro:c.ent.bairro}}
+      if(!p?.at){const l=await lugarNoMapa('Onde fica a entrega?',t,null);if(!l)return perguntaEndereco(c);const b0=await ruasDe(cfg().city).catch(()=>null),q=partes(l.texto);p={txt:l.texto,at:l.at,prec:'voce',bairro:c.ent.bairro||(l.at?bairroDe(b0,q,{at:l.at,achou:q.rua}):'')}}
       p.bairro=p.bairro||c.ent.bairro;c.ent=p;salvar();
       const g=c.cat==='grupo'&&precoGrupo(dados().precos,c.ret.bairro,p.bairro);
-      if(g&&g.v&&g.v!==c.val)aviso(`Esse endereço é ${p.bairro}. Pela tabela daria ${reais(g.v)}, está ${reais(c.val)}.`);
+      if(g&&!c.val){if(g.v){c.val=g.v;salvar();aviso(`${p.bairro}: ${reais(g.v)} pela tabela.`)}else{planejar();return formulario(c)}}
+      else if(g&&g.v&&g.v!==c.val)aviso(`Esse endereço é ${p.bairro}. Pela tabela daria ${reais(g.v)}, está ${reais(c.val)}.`);
       planejar()};
     folha.querySelector('form').onsubmit=e=>{e.preventDefault();usa($('#q-end').value)};
     folha.querySelector('[data-f]').onclick=()=>folha.close();
@@ -387,8 +398,8 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     'dl-abrir'(b){const c=T()?.corridas.find(c=>c.id===b.dataset.id);if(c)c.pin?c.st==='feita'?folhaPino(c):terminarPino():formulario(c)},
     'dl-feito'(b){const t=T(),k=b.dataset.k,c=corrida(k);if(!c||t.ordem[0]!==k)return;medir(c);
       if(ehRet(k)){c.st='levar';c.pegou=Date.now()}else{c.st='feita';c.em=Date.now()}
-      navigator.vibrate?.(120);if(t.fixa===k)delete t.fixa;t.ordem.shift();delete t.trechos[k];salvar();tela();scrollTo(0,0);if(ehRet(k)&&c.ent.prec==='bairro')perguntaEndereco(c);
+      navigator.vibrate?.(120);if(c.st==='feita')setTimeout(distancias,3000);if(t.fixa===k)delete t.fixa;t.ordem.shift();delete t.trechos[k];salvar();tela();scrollTo(0,0);if(ehRet(k)&&(c.ent.prec==='bairro'||c.ent.falta))perguntaEndereco(c);
       if(!t.trechos[t.ordem[0]]&&ponto(t.ordem[0]||'')?.at)planejar(true)}
   };
-    return{tela,vivo,guia,acoes,planejar,mensagem,turnos,esquecida,mover,campoPosicao,ligaPosicao};
+    return{distancias,achar,nomeLugar:nome,ponto5:pt,tela,vivo,guia,acoes,planejar,mensagem,turnos,esquecida,mover,campoPosicao,ligaPosicao};
 }

@@ -476,3 +476,15 @@ body.pc{overflow:hidden}
 .codigo{font-size:24px;font-weight:800;letter-spacing:.04em;text-align:center;background:#eef2fb;border-radius:10px;padding:16px 6px;margin:14px 0;user-select:all;white-space:nowrap}
 .links{display:grid;gap:0}
 #pc-puxa{min-width:130px}
+
+/* menu com quatro partes; lista e rota ficam dentro de Pacotes */
+.barra button{font-size:14px}.barra button .ic{width:26px;height:26px}
+.caminhos{margin:0 0 16px}.caminhos .ic{width:20px;height:20px;margin-top:-2px}.caminhos button[aria-pressed=true]{color:var(--placa)}
+.guiando .caminhos{margin-bottom:12px}.guiando .caminhos button{min-height:38px;font-size:15px}
+.rende .campeao td:nth-child(2){color:inherit}.rende .campeao td:nth-child(3){color:var(--verde)}
+
+/* próximos pagamentos */
+.sec>span{font-weight:800;font-size:20px;color:var(--verde)}
+.vem{padding:6px 18px 22px}.cai{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:14px 0;align-items:start}.cai+.cai{border-top:1px solid #e6ebf1}
+.cai>b{font-size:22px;color:var(--verde);white-space:nowrap}.cai p{margin-top:5px;font-size:15px;color:var(--apoio)}.cai .conta.sub{grid-column:1/-1;margin-top:8px}.cai .bt{grid-column:1/-1;margin-top:8px!important}
+.grupo h3{font-size:17px;margin:18px 0 10px}

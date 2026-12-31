@@ -64,7 +64,11 @@
       <label class="liga"><span>Voz e som no aviso</span><input type="checkbox" id="c-som"></label>
       <p class="apoio">Radares: Prefeitura de Amparo, DER-SP e OpenStreetMap. Pode faltar algum. Para marcar um novo, toque na velocidade quando estiver ao lado dele.</p>
     </section>
-    <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-agenda"/></svg>Dias de pagamento</h2>
+    <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-agenda"/></svg>Pagamentos</h2>
+      <h3>Delivery</h3>
+      <label class="campo"><span>Corridas do grupo</span><select id="c-payGrupo"><option value="0">Na hora, Pix ou dinheiro</option><option value="1">Toda segunda-feira</option><option value="2">Toda terça-feira</option><option value="3">Toda quarta-feira</option><option value="4">Toda quinta-feira</option><option value="5">Toda sexta-feira</option><option value="6">Todo sábado</option><option value="7">Todo domingo</option></select></label>
+      <label class="campo"><span>Corridas do iFood</span><select id="c-payIfood"><option value="0">Na hora</option><option value="1">Toda segunda-feira</option><option value="2">Toda terça-feira</option><option value="3">Toda quarta-feira</option><option value="4">Toda quinta-feira</option><option value="5">Toda sexta-feira</option><option value="6">Todo sábado</option><option value="7">Todo domingo</option></select><small>A semana vai de segunda a domingo e o dinheiro cai na semana seguinte.</small></label>
+      <h3>Pacotes</h3>
       <label class="campo"><span>O primeiro período vai do dia 1 até o dia</span><input id="c-cut" inputmode="numeric" enterkeyhint="done"></label>
       <div class="dupla">
         <label class="campo"><span>1º período cai dia</span><input id="c-pay1" inputmode="numeric" enterkeyhint="done"></label>
@@ -84,7 +88,6 @@
 
 <nav class="barra" aria-label="Páginas"><div>
   <button data-pg="pacotes"><svg class="ic" aria-hidden="true"><use href="#i-pacote"/></svg>Pacotes</button>
-  <button data-pg="rota"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg>Rota</button>
   <button data-pg="delivery"><svg class="ic" aria-hidden="true"><use href="#i-moto"/></svg>Delivery</button>
   <button data-pg="ganhos"><svg class="ic" aria-hidden="true"><use href="#i-carteira"/></svg>Ganhos</button>
   <button data-pg="ajustes"><svg class="ic" aria-hidden="true"><use href="#i-ajuste"/></svg>Ajustes</button>
