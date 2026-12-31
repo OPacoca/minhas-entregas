@@ -49,17 +49,18 @@ export const parecido=(a,b)=>nota(palavras(a),palavras(b));
 /* ---------- baixar e guardar ---------- */
 const memoria={};globalThis.caches?.delete('ruas-v1').catch(()=>{});
 const flex=t=>semAcento(t).replace(/[^a-z0-9 '-]/g,'.').replace(/a/g,'[aáâãà]').replace(/e/g,'[eéê]').replace(/i/g,'[ií]').replace(/o/g,'[oóôõ]').replace(/u/g,'[uúü]').replace(/c/g,'[cç]');
-async function pergunta(q){
+export async function pergunta(q){
   for(const h of SERVIDORES)try{const r=await fetch(h,{method:'POST',body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout?.(40000)});if(r.ok)return(await r.json()).elements}catch{}
   throw new Error('lista de ruas indisponível');
 }
 async function baixar(nome,uf){
   const area=`area["ISO3166-2"="BR-${uf}"]->.e;rel(area.e)["boundary"="administrative"]["admin_level"="8"]["name"~"^${flex(nome)}$",i];map_to_area->.c;`;
   const conta=await pergunta(`[out:json][timeout:30];${area}way(area.c)["highway"]["name"];out count;`),total=+conta[0]?.tags?.total||0;
-  if(!total||total>20000)return{ruas:[],nums:[],bairros:[]}; /* cidade desconhecida ou grande demais para o celular */
-  const el=await pergunta(`[out:json][timeout:60];${area}way(area.c)["highway"]["name"];out tags geom qt;nwr(area.c)["addr:housenumber"]["addr:street"];out tags center qt;node(area.c)["place"~"suburb|neighbourhood|quarter|village|hamlet"]["name"];out qt;`);
-  const d={ruas:[],nums:[],bairros:[]};
+  if(!total||total>20000)return{ruas:[],nums:[],bairros:[],lojas:[]}; /* cidade desconhecida ou grande demais para o celular */
+  const el=await pergunta(`[out:json][timeout:60];${area}way(area.c)["highway"]["name"];out tags geom qt;nwr(area.c)["addr:housenumber"]["addr:street"];out tags center qt;node(area.c)["place"~"suburb|neighbourhood|quarter|village|hamlet"]["name"];out qt;nwr(area.c)["name"][~"^(shop|amenity|craft|office|healthcare|tourism|leisure)$"~"."];out tags center qt;`);
+  const d={ruas:[],nums:[],bairros:[],lojas:[]};
   for(const e of el){const t=e.tags||{};
+    if(t.name&&(t.shop||t.amenity||t.craft||t.office||t.healthcare||t.tourism||t.leisure)&&!t.highway){const c=e.center||e;if(c.lat&&!/^(parking|school|bench)$/.test(t.amenity||''))d.lojas.push([t.name,t['addr:street']||'',t['addr:housenumber']||'',[+c.lon.toFixed(5),+c.lat.toFixed(5)]])}
     if(e.geometry&&t.highway&&t.name)d.ruas.push([t.name,codifica(e.geometry.map(p=>[p.lon,p.lat]))]);
     else if(t.place)d.bairros.push([t.name,[+e.lon.toFixed(5),+e.lat.toFixed(5)]]);
     else if(t['addr:housenumber']){const c=e.center||e;if(c.lat)d.nums.push([t['addr:street'],t['addr:housenumber'],[+c.lon.toFixed(5),+c.lat.toFixed(5)]])}}
@@ -92,7 +93,11 @@ function montar(d){
   }
   /* 3. números que só o mapa tem */
   for(const[rua,n,at]of d.nums){const p=palavras(rua),r=ruas.find(r=>nota(p,r.p)>=.95&&r.pts.some(q=>reta(q,at)<.2)),v=parseInt(n);if(r&&v&&!r.casas.some(c=>c.n===v))r.casas.push({n:v,at})}
-  return{ruas,bairros,censo:!!d.censo,casas:ruas.reduce((t,r)=>t+r.casas.length,0),centro:ruas.length?meio(ruas.filter((_,i)=>i%Math.ceil(ruas.length/500)===0).map(r=>r.at)):null};
+  /* 4. comércios: os do mapa primeiro, que são mais novos, depois os do Censo */
+  const lojas=[],poe=l=>{if(!lojas.some(x=>x.k===l.k&&reta(x.at,l.at)<.08))lojas.push(l)};
+  for(const[nome,rua,n,at]of d.lojas||[])poe({nome,rua,n,at,p:palavras(nome),k:palavras(nome).join(' '),bairro:''});
+  if(d.censo?.e){const m=new Map();lojas.forEach(l=>m.set(l.k,l.at));for(const[nome,rua,n,x,y,b]of d.censo.e){const p=palavras(nome),k=p.join(' '),at=[x/1e5,y/1e5];if(m.has(k)&&reta(m.get(k),at)<.08)continue;m.set(k,at);lojas.push({nome,rua,n:n||'',at,p,k,bairro:d.censo.b[b]||''})}}
+  return{ruas,bairros,lojas,censo:!!d.censo,casas:ruas.reduce((t,r)=>t+r.casas.length,0),centro:ruas.length?meio(ruas.filter((_,i)=>i%Math.ceil(ruas.length/500)===0).map(r=>r.at)):null};
 }
 /* onde fica o número: a própria casa, ou entre as vizinhas do mesmo lado */
 export function acharNumero(casas,n){
@@ -111,9 +116,9 @@ export function ruasDe(cidade){
   return memoria[k]??=(async()=>{
     const url=location.origin+'/ruas/'+encodeURIComponent(k)+'.json',cx=await globalThis.caches?.open(GAVETA).catch(()=>null);
     const velho=await(await cx?.match(url))?.json().catch(()=>null);
-    if(velho&&!velho.falta&&Date.now()-velho.em<VALE)return montar(velho);
+    if(velho&&!velho.falta&&Date.now()-velho.em<VALE&&(!velho.censo||velho.censo.e))return montar(velho);
     const U=uf.toUpperCase(),[m,c]=await Promise.allSettled([baixar(nome,U),baixarCenso(nome,U)]);
-    const d={em:Date.now(),...(m.value||{ruas:velho?.ruas||[],nums:velho?.nums||[],bairros:velho?.bairros||[]}),censo:c.status==='fulfilled'?c.value:velho?.censo||null,falta:m.status==='rejected'||c.status==='rejected'};
+    const d={em:Date.now(),...(m.value||{ruas:velho?.ruas||[],nums:velho?.nums||[],bairros:velho?.bairros||[],lojas:velho?.lojas||[]}),censo:c.status==='fulfilled'?c.value:velho?.censo||null,falta:m.status==='rejected'||c.status==='rejected'};
     if(!d.ruas.length&&!d.censo){delete memoria[k];return null}
     await cx?.put(url,new Response(JSON.stringify(d))).catch(()=>{});
     if(d.falta)setTimeout(()=>delete memoria[k],60000); /* faltou uma fonte: tenta de novo depois */
@@ -133,4 +138,19 @@ export function procurarRua(base,rua,n,bairro){
 export function procurarBairro(base,bairro){
   if(!base||!bairro)return null;const q=palavras(bairro),b=base.bairros.map(b=>({b,s:nota(q,b.p)})).sort((x,y)=>y.s-x.s)[0];
   return b?.s>=.85?b.b:null;
+}
+
+/* comércios pelo nome: "Drogão", "Drogão da Comendador" (nome e rua). Devolve [{nome, end, at, bairro, s}] */
+export function procurarLoja(base,texto,max=5){
+  if(!base?.lojas?.length)return[];const t=texto.trim(),m=t.match(/^(.+)\s(?:da|do|na|no|em|de)\s(.+)$/i);
+  const notaLoja=(q,l)=>{if(!q.length||!l.p.length)return 0;let s=nota(q,l.p);
+    /* todas as palavras ditas estão no nome da loja */
+    if(q.every(x=>l.p.some(y=>y===x||(x.length>=4&&(y.startsWith(x)||igual(x,y)>=.8)))))s=Math.max(s,.8+.15*q.length/l.p.length);return s};
+  const q=palavras(t),qa=m?palavras(m[1]):null,dica=m?palavras(m[2]):null,r=[];
+  for(const l of base.lojas){let s=notaLoja(q,l);
+    if(qa){const d=Math.max(nota(dica,palavras(l.rua||'')),nota(dica,palavras(l.bairro||'')));if(d>=.7)s=Math.max(s,Math.min(1.05,notaLoja(qa,l)+.1))}
+    if(s>=.74)r.push({l,s})}
+  return r.sort((a,b)=>b.s-a.s).slice(0,max).map(({l,s})=>{
+    let rua=l.rua,b=l.bairro;if(!rua||!b){let d=.12,z=null;for(const x of base.ruas)for(const p of x.pts){const y=reta(p,l.at);if(y<d){d=y;z=x}}if(z){rua=rua||z.nome;b=b||z.bairro}}
+    return{nome:l.nome,rua:rua||'',n:String(l.n||''),bairro:b||'',end:[rua,l.n].filter(Boolean).join(', '),at:l.at,s}});
 }

@@ -1,8 +1,9 @@
 import{reais,virgula,numero,iso,dia,porExtenso,tempo,hora,quilometros,soma,periodo,faixa,partes,codifica,decodifica,gasto,separaComplemento,soComplemento,base,porNumero,encaixar,etiqueta,medias}from'./contas.js';
 import*as R from'./rotas.js';
-import{mostrar,enquadrar,seguir,trocaModo,aoMudarModo,modoAtual}from'./mapa.js';
+import{mostrar,enquadrar,seguir,mostrarRadares,trocaModo,aoMudarModo,modoAtual}from'./mapa.js';
 import{proxima,medir,projeta,rumoEm,rumoEntre,giro,metros}from'./navega.js';
 import*as G from'./gravador.js';
+import*as Rd from'./radares.js';
 import{escolherLugar,cepDe}from'./busca.js';
 import{localizar}from'./lugares.js';
 import{ruasDe,parecido}from'./ruas.js';
@@ -16,11 +17,11 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const NOME={moto:'moto',carro:'carro'};
 
 /* ---------- dados ---------- */
-const PADRAO={key:'',city:'Amparo, SP',home:'',homeAt:null,depot:'',depotAt:null,dep:true,back:false,val:0,tipo:'',valores:[],use:'moto',pick:'carro',stop:3,cut:15,pay1:20,pay2:5,
+const PADRAO={radar:true,som:true,key:'',city:'Amparo, SP',home:'',homeAt:null,depot:'',depotAt:null,dep:true,back:false,val:0,tipo:'',valores:[],use:'moto',pick:'carro',stop:3,cut:15,pay1:20,pay2:5,
   moto:{kml:35,fuel:'gasolina',price:6},carro:{kml:10,fuel:'gasolina',price:6}};
 function carregar(d){
   d=d||{};const c=d.cfg||{};
-  const s={cfg:{...PADRAO,...c,moto:{...PADRAO.moto,...c.moto},carro:{...PADRAO.carro,...c.carro}},items:d.items||[],days:d.days||[],run:d.run||null,pagos:d.pagos||{},lugares:d.lugares||{},turno:d.turno||null,turnos:d.turnos||[],precos:(d.precos||[]).filter(p=>p.b&&!p.a).map(p=>({b:p.b,v:p.v})),comercios:d.comercios||[],ultCat:d.ultCat||''};
+  const s={cfg:{...PADRAO,...c,moto:{...PADRAO.moto,...c.moto},carro:{...PADRAO.carro,...c.carro}},items:d.items||[],days:d.days||[],run:d.run||null,pagos:d.pagos||{},lugares:d.lugares||{},turno:d.turno||null,turnos:d.turnos||[],precos:(d.precos||[]).filter(p=>p.b&&!p.a).map(p=>({b:p.b,v:p.v})),comercios:d.comercios||[],radares:d.radares||[],radaresFora:d.radaresFora||[],ultCat:d.ultCat||''};
   if(!s.cfg.valores.length&&s.cfg.val>0)s.cfg.valores=[{n:'Pacote',v:s.cfg.val}];
   /* dados da primeira versão */
   s.days=s.days.map(x=>/^\d\d\/\d\d\/\d{4}$/.test(x.date)?{...x,date:x.date.split('/').reverse().join('-')}:x);
@@ -501,7 +502,7 @@ function telaGanhos(){
 const TXT=['key','city','use','pick'],INT=['stop','cut','pay1','pay2'],VEI=['moto','carro'];
 function preencher(){
   for(const k of[...TXT,...INT])$('#c-'+k).value=S.cfg[k];
-  for(const k of['dep','back'])$('#c-'+k).checked=S.cfg[k];
+  for(const k of['dep','back','radar','som'])$('#c-'+k).checked=S.cfg[k];
   for(const v of VEI){$(`#${v}-kml`).value=String(S.cfg[v].kml).replace('.',',');$(`#${v}-price`).value=virgula(S.cfg[v].price);$(`#${v}-fuel`).value=S.cfg[v].fuel}
   for(const k of['home','depot'])$('#c-'+k).innerHTML=S.cfg[k]?`<span><strong>${esc(S.cfg[k])}</strong><small class="${S.cfg[k+'At']?'verde':'aviso'}">${S.cfg[k+'At']?'Confirmado no mapa':'Toque para confirmar no mapa'}</small></span>${ic('pino')}`:`<span>${k==='home'?'Procurar o endereço de casa':'Procurar o endereço do depósito'}</span>${ic('lupa')}`;
   $('#sugestoes').innerHTML=conhecidas.filter(n=>!S.cfg.valores.some(x=>x.n===n)).map(n=>`<button type="button" data-act="mais-valor" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('');
@@ -516,7 +517,7 @@ for(const k of['cut','pay1','pay2'])$('#c-'+k).addEventListener('input',explica)
 /* cada mudança em Ajustes é salva na hora */
 function lerAjustes(){const c=S.cfg,antes=JSON.stringify(c),rota=[c.use,c.pick,c.dep,c.back,c.key,c.city].join();
   for(const k of TXT)c[k]=$('#c-'+k).value.trim();for(const k of INT)c[k]=lerInt(k);
-  for(const k of['dep','back'])c[k]=$('#c-'+k).checked;
+  for(const k of['dep','back','radar','som'])c[k]=$('#c-'+k).checked;
   const velhos=c.valores;
   c.valores=[...document.querySelectorAll('#valores .linha-valor')].map((l,k)=>({o:l.dataset.o,ov:+l.dataset.v,n:l.querySelector('[data-nome]').value.trim(),v:numero(l.querySelector('[data-reais]').value)})).filter(x=>x.n||x.v>0).map((x,k)=>{
     x.n=x.n||'Valor '+(k+1);
@@ -561,6 +562,7 @@ $('#f-ajustes').addEventListener('keydown',e=>{if(e.key==='Enter'&&deTexto(e.tar
 /* ---------- toques ---------- */
 const FAZ={
   ditar(){if(!Voz)return aviso('Este navegador não tem ditado. Abra no Chrome.');if(ouvindo)pararDitado();else{ouvindo=true;escutar()}telaPacotes()},
+  radar(){if(radarAtual)folhaRadar(radarAtual.r)},'marcar-radar'(){folhaRadar(null)},
   'ver-delivery'(){ir('delivery')},
   digitar(){pararDitado();novaBusca('')},valor(){pararDitado();folhaValor()},
   abrir(b){pararDitado();const i=item(b.dataset.id);if(i)folhaEndereco(i)},
@@ -665,6 +667,7 @@ function andou(p){
   if(!ultPos||R.reta(ultPos,p.at)>.008)ultPos=p.at;
   ultFix={at:p.at,t:p.t,vel};
   let linha=null,s=null,curva=null;
+  const noFim=()=>velocimetro(p,vel,rumo??rumoVel,linha,s);if(rumo!==null)rumoVel=rumo;
   if(m){const j=projeta(m.L,p.at,m.s),folga=Math.max(25,Math.min(45,p.prec*1.3));
     if(j.longe<=folga){
       linha=m.L;s=m.s=j.s;
@@ -673,8 +676,45 @@ function andou(p){
       if(contra>=4){linha=null;desviou(a,p,true)}else foraDesde=0;
       curva=proxima(m.L,t.curvas,s,'').m;
     }else desviou(a,p)}
+  noFim();
   if(pagina!==a?.pg)return;
   seguir({at:p.at,rumo,vel,t:p.t,linha,s,curva});painelNav(p.at)}
+/* ---------- velocidade e radar ---------- */
+let rumoVel=null,velMostra=0,velEm=0,radarAtual=null,falouRadar={},ultBipe=0,som=null;
+const kmh=v=>Math.round(v*3.6);
+function velocimetro(p,vel,rumo,linha,s){
+  Rd.preparar(p.at);
+  velMostra=vel<.7?0:vel;velEm=Date.now();
+  const lim=Rd.limite(p.at,rumo),v=velMostra*3.6;
+  const lista=S.cfg.radar?Rd.todos(S.radares,S.radaresFora).filter(r=>R.reta(r.at,p.at)<2):[];mostrarRadares(lista);
+  let x=null;if(S.cfg.radar&&velMostra>1.5)x=Rd.aFrente(lista,p.at,rumo,velMostra,linha,s);else if(S.cfg.radar&&radarAtual&&velMostra<=1.5)x=radarAtual;
+  const max=x?x.r.v||lim||0:0,alto=!!x&&max>0&&v>max+.5&&velMostra>1.5;
+  radarAtual=x;
+  document.body.classList.toggle('alerta',alto);
+  document.querySelectorAll('.veloc').forEach(e=>{e.innerHTML=`<b>${kmh(velMostra)}</b><small>km/h</small>${lim?`<i>${lim}</i>`:''}`;e.classList.toggle('alta',alto||(lim>0&&v>lim+.5))});
+  const e=$('#radar');e.hidden=!x;
+  if(x){const t=x.r.aprox?(x.m<20?'Trecho com radar':`Trecho com radar em ${metros(x.m)}`):x.m<15?'Radar aqui':`Radar a ${metros(x.m)}`;
+    const h=`<i>${x.r.v||'?'}</i><span><strong>${t}</strong><small>${alto?'Diminua agora':esc(x.r.nome||(x.r.v?`Limite ${x.r.v} km/h`:'Limite não informado'))}</small></span>`;if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}
+    if(!falouRadar[x.r.id]||Date.now()-falouRadar[x.r.id]>12e4){navigator.vibrate?.([200,100,200]);falar(`${x.r.aprox?'Trecho com radar':'Radar a '+Math.max(50,Math.round(x.m/50)*50)+' metros'}.${x.r.v?` Limite ${x.r.v}.`:''}`)}
+    falouRadar[x.r.id]=Date.now();
+    if(alto&&Date.now()-ultBipe>1800){ultBipe=Date.now();navigator.vibrate?.([120,80,120]);bipe()}}
+}
+function falar(t){if(!S.cfg.som||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.1;speechSynthesis.speak(u)}catch{}}
+function bipe(){if(!S.cfg.som)return;try{som=som||new(window.AudioContext||window.webkitAudioContext)();som.resume?.();for(const k of[0,.18]){const o=som.createOscillator(),g=som.createGain(),t=som.currentTime+k;o.frequency.value=1150;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.13);o.connect(g).connect(som.destination);o.start(t);o.stop(t+.14)}}catch{}}
+/* sem GPS há alguns segundos, ou GPS desligado: não deixa velocidade velha nem alerta aceso */
+setInterval(()=>{if(velEm&&Date.now()-velEm>5000){velEm=0;radarAtual=null;document.body.classList.remove('alerta');$('#radar').hidden=true;document.querySelectorAll('.veloc').forEach(e=>{e.innerHTML='<b>–</b><small>km/h</small>';e.classList.remove('alta')})}},1500);
+/* marcar, corrigir ou tirar um radar */
+function folhaRadar(r){
+  const at=r?.at||ultFix?.at;if(!at)return aviso('Espere o GPS achar você.');let v=r?.v||0;
+  abrirFolha(`<h2>${r?'Este radar':'Marcar radar aqui'}</h2><p>${r?esc(r.nome||'Radar do mapa')+(r.aprox?'. O ponto é aproximado: se você estiver nele agora, toque em “O radar é aqui”.':'.'):'Marque quando estiver ao lado dele. Escolha o limite:'}</p>
+    <div class="chips">${[30,40,50,60,70,80,90,100].map(n=>`<button type="button" data-v="${n}" aria-pressed="${n===v}">${n}</button>`).join('')}</div>
+    <div class="passos"><button class="bt faixa" data-f="ok">${r?'Salvar limite':'Marcar radar'}</button>${r?'<button class="bt" data-f="aqui">O radar é aqui</button><button class="bt perigo" data-f="tira">Não tem radar aqui</button>':''}</div>`);
+  folha.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{v=+b.dataset.v;folha.querySelectorAll('[data-v]').forEach(q=>q.setAttribute('aria-pressed',q===b))});
+  folha.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const f=b.dataset.f;
+    if(f!=='tira'&&!v)return aviso('Escolha o limite de velocidade.');
+    if(r)r.meu?S.radares=S.radares.filter(x=>'e'+x.at!==r.id):S.radaresFora.push(r.id);
+    if(f!=='tira')S.radares.push({at:(f==='aqui'||!r?ultFix?.at||at:at).map(n=>+n.toFixed(5)),v,nome:r?.nome||'Marcado por você'});
+    radarAtual=null;salvar();folha.close();aviso(f==='tira'?'Radar tirado.':'Radar guardado.')})}
 /* saiu do caminho: em poucos segundos refaz o pedaço até a próxima parada, a partir de onde está */
 async function desviou(a,p,ja){
   if(!foraDesde)foraDesde=Date.now();
@@ -695,7 +735,7 @@ aoMudarModo(m=>{const b=$('#modo-mapa');b.innerHTML=m==='perto'?ic('rota')+'<spa
 /* tela acesa durante a rota */
 let luz=null;
 async function acesa(){if(luz||!gravando()||document.hidden)return;try{luz=await navigator.wakeLock?.request('screen');luz?.addEventListener('release',()=>luz=null)}catch{luz=null}}
-const apaga=()=>{luz?.release().catch(()=>{});luz=null};
+const apaga=()=>{luz?.release().catch(()=>{});luz=null;document.body.classList.remove('alerta');$('#radar').hidden=true;radarAtual=null};
 
 /* ---------- gravação do caminho ---------- */
 let gravou=0;

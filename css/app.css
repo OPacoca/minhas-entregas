@@ -380,3 +380,27 @@ dialog.ouve{background:var(--asfalto);color:#fff}dialog.ouve p{font-size:20px;mi
 .loja{display:grid;grid-template-columns:1fr 44px;align-items:center;border-bottom:1px solid var(--linha)}
 .loja>button:first-child{border:0;background:none;text-align:left;padding:10px 0;min-height:58px;line-height:1.25}
 .loja strong{display:block;font-size:17px}.loja small{color:var(--apoio);font-size:14px}.loja .redondo{color:var(--apoio)}
+
+/* velocidade, radar e borda de alerta */
+.veloc{position:absolute;z-index:3;left:12px;bottom:30px;width:74px;height:74px;border:0;border-radius:50%;background:var(--asfalto);color:#fff;display:grid;place-content:center;justify-items:center;padding:6px 0 0;box-shadow:0 2px 8px #0c1a3355}
+.veloc b{font-size:30px;font-weight:800;line-height:.95;letter-spacing:-.03em}.veloc small{font-size:12px;color:#b8c4d4}
+.veloc i{position:absolute;right:-24px;top:-10px;width:38px;height:38px;border-radius:50%;background:#fff;border:4px solid #d3202a;color:#111;font-style:normal;font-weight:800;font-size:15px;display:grid;place-items:center;padding-top:2px}
+.veloc.alta{background:#d3202a}.veloc.alta small{color:#fff}
+.veloc.solto{position:relative;left:0;bottom:0;margin:0 0 14px}
+#pg-rota:not(.guiando) #mapa .veloc,#pg-dia .veloc{display:none}
+#radar{position:fixed;z-index:35;left:12px;right:12px;top:calc(86px + env(safe-area-inset-top,0px));max-width:536px;margin:auto;display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 14px 6px 10px;border:0;border-radius:12px;background:var(--faixa);color:#1d1700;text-align:left;box-shadow:0 4px 14px #0c1a3366}
+#radar i{flex:none;width:50px;height:50px;border-radius:50%;background:#fff;border:6px solid #d3202a;font-style:normal;font-weight:800;font-size:19px;display:grid;place-items:center;padding-top:3px}
+#radar strong{display:block;font-size:20px;line-height:1.15}#radar small{display:block;font-size:14px}
+body.alerta #radar{background:#d3202a;color:#fff}body.alerta #radar i{color:#111}
+#borda{position:fixed;inset:0;z-index:65;pointer-events:none;display:none;border:14px solid #e3141f;border-radius:26px;box-shadow:0 0 0 60px #e3141f}
+body.alerta #borda{display:block;animation:borda .9s steps(1) infinite}
+@keyframes borda{0%{border-color:#e3141f;box-shadow:0 0 0 60px #e3141f}50%{border-color:#ffc400;box-shadow:0 0 0 60px #ffc400}}
+.radar-pin{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid #d3202a;color:#111;font-weight:800;font-size:12px;display:grid;place-items:center;padding-top:2px;box-shadow:0 1px 4px #0c1a3355}.radar-pin.talvez{border-style:dashed}
+#mapa:not(.perto) .radar-pin{display:none}
+
+/* comércios achados pelo nome */
+.achado.lista{display:block;margin-top:8px}
+.opcao{display:flex;gap:12px;align-items:center;width:100%;min-height:58px;padding:8px 12px 6px;margin-top:8px;border:1.5px solid #b4c0cf;border-radius:10px;background:var(--papel);text-align:left;line-height:1.2}
+.opcao .ic{color:var(--placa)}.opcao strong{display:block;font-size:16px}.opcao small{display:block;color:var(--apoio);font-size:14px;font-weight:500;margin-top:2px}
+.achado a.link{display:inline-block;margin-right:18px;text-decoration:none}
+body:has(.pg.on .veloc.solto) #radar{top:calc(108px + env(safe-area-inset-top,0px))}

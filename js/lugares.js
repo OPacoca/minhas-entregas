@@ -1,7 +1,7 @@
 /* Junta as fontes para achar um endereço: primeiro a lista de ruas da cidade, depois o openrouteservice. */
 import*as R from'./rotas.js';
 import{partes}from'./contas.js';
-import{ruasDe,procurarRua,procurarBairro,parecido}from'./ruas.js';
+import{ruasDe,procurarRua,procurarBairro,procurarLoja,parecido}from'./ruas.js';
 /* devolve {at, achou, prec, duvida, online}; prec: 'numero', 'perto', 'rua' ou 'bairro' ou null */
 export async function localizar(texto,{cidade,perto,temChave}){
   const m=texto.match(/^(.*?),\s*([^,]+?)\s*,\s*([A-Za-z]{2})$/);let resto=texto;
@@ -24,3 +24,7 @@ export async function sugestoes(texto,cidade){
   const p=partes(texto),base=await ruasDe(cidade),[,uf]=cidade.split(',').map(s=>s.trim());
   return procurarRua(base,p.rua,p.n,p.bairro).slice(0,6).map(x=>({rua:x.nome,n:p.n,bairro:x.bairro,cidade:cidade.split(',')[0].trim(),uf,at:x.at,exato:x.exato,prec:x.prec,cep:x.cep?.replace(/^(\d{5})(\d{3})$/,'$1-$2'),s:x.s}));
 }
+/* comércios pelo nome, no formato da lista de busca */
+export async function lojasPorNome(texto,cidade,max=4){
+  if(/\d{2,}/.test(texto))return[];const base=await ruasDe(cidade),[c,uf]=cidade.split(',').map(s=>s.trim());
+  return procurarLoja(base,texto,max).map(x=>({loja:x.nome,rua:x.rua||x.nome,n:x.n,bairro:x.bairro,cidade:c,uf,at:x.at,exato:true,prec:'numero'}))}

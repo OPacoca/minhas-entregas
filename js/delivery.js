@@ -8,7 +8,7 @@ import*as R from'./rotas.js';
 import*as G from'./gravador.js';
 import{mostrar}from'./mapa.js';
 import{localizar}from'./lugares.js';
-import{ruasDe,procurarRua,procurarBairro,parecido}from'./ruas.js';
+import{ruasDe,procurarRua,procurarBairro,procurarLoja,parecido}from'./ruas.js';
 import{entender,lerMensagem,valorDo,precoGrupo,guardarPreco,mesmo,ordenar,tabelaReta}from'./corridas.js';
 
 const CAT={grupo:{n:'Grupo',cor:'#5a3a9c'},ifood:{n:'iFood',cor:'#c3161c'}};
@@ -27,6 +27,8 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     if(loja)return{txt:loja.nome,end:loja.end,at:loja.at,bairro:loja.bairro,prec:'voce',loja:true};
     const q=separaComplemento(txt),base=await ruasDe(cfg().city).catch(()=>null),p=partes(q.texto);
     if(!p.n&&!/^(rua|r\.|av|avenida|travessa|estrada|rodovia|alameda|pra[cç]a|viela)\b/i.test(q.texto)){const b=procurarBairro(base,q.texto);if(b)return{txt,at:b.at,bairro:bonito(base,b.nome),prec:'bairro',aprox:true};
+      /* comércio pelo nome: mostra o endereço para a pessoa confirmar */
+      const op=procurarLoja(base,q.texto,4);if(op.length)return{txt,at:null,bairro:'',opcoes:op};
       /* comércio ou bairro que só o mapa conhece: vale, mas pede para conferir */
       if(cfg().key)try{R.usarChave(cfg().key);const g=await R.achar(`${q.texto}, ${cfg().city}`,base?.centro);if(g&&parecido(q.texto,g.achou.split(',')[0])>=.8&&(g.camada==='venue'||g.camada==='neighbourhood')){const v=g.camada==='venue';return{txt,comp:q.comp,at:g.at,achou:g.achou,bairro:v?bairroDe(base,{bairro:''},g):txt,prec:v?'lugar':'bairro',aprox:true}}}catch(e){console.warn(e)}
       return{txt,at:null,bairro:''}}
@@ -45,6 +47,10 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     const r=procurarRua(base,g.achou?.split(',')[0]||p.rua||'',p.n,'').find(r=>r.bairro&&R.reta(r.at,g.at)<.4);if(r)return bonito(base,r.bairro);
     const v=base.bairros.map(b=>({b,d:R.reta(b.at,g.at)})).sort((a,b)=>a.d-b.d)[0];return v?.d<1.2?bonito(base,v.b.nome):''}
 
+  const listaLojas=(l,txt)=>`<span class="apoio">É este? Toque para confirmar o endereço.</span>${l.map((o,i)=>`<button type="button" class="opcao" data-op="${i}">${ic('pino')}<span><strong>${esc(o.nome)}</strong><small>${esc(o.end||'Sem rua no cadastro')}${o.bairro?', '+esc(o.bairro):''}</small></span></button>`).join('')}${noGoogle(txt)}`;
+  const noGoogle=t=>`<a class="link" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t+', '+cfg().city)}">Ver no Google</a>`;
+  /* guarda com o nome que a pessoa usa, para achar direto da próxima vez */
+  function guardaLoja(nome,end,at,bairro){const S=dados();S.comercios=S.comercios.filter(c=>c.nome.toLowerCase()!==nome.toLowerCase());const n=nome[0].toUpperCase()+nome.slice(1);S.comercios.unshift({nome:n,end,at,bairro});salvar();return{txt:n,end,at,bairro,prec:'voce',loja:true}}
   /* ---------- ordem e caminho ---------- */
   const chaves=c=>c.pin?[]:c.st==='ir'?[c.id+'r',c.id+'e']:c.st==='levar'?[c.id+'e']:[];
   /* posição de agora: a do GPS que já está ligado, ou pede uma, sem travar a tela */
@@ -113,7 +119,8 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
     const conta='<div id="dl-placar" class="placar-dl"></div>';
     const pi=pino(),barra=pi?`<div class="pinando"><div><strong>iFood em andamento</strong><span id="dl-pino"></span></div><button class="bt" data-act="dl-pin-fim">Terminar</button></div>`:'';
     const botaoPino=pi?'':`<button class="bt" data-act="dl-pin" style="margin-bottom:16px;color:${CAT.ifood.cor}">${ic('pino')}Peguei um iFood aqui</button>`;
-    el.innerHTML=`${k?barra:''}${k?`<div class="faixa-empresa" style="--c:${CAT[c.cat].cor}"><b class="etq">#${c.n}</b><strong>${ehRet(k)?'Retirar':'Entregar'}</strong><span>${CAT[c.cat].n}</span></div>
+    const veloc=tem?'':'<button class="veloc solto" data-act="marcar-radar" aria-label="Velocidade. Toque para marcar um radar"><b>–</b><small>km/h</small></button>';
+    el.innerHTML=`${veloc}${k?barra:''}${k?`<div class="faixa-empresa" style="--c:${CAT[c.cat].cor}"><b class="etq">#${c.n}</b><strong>${ehRet(k)?'Retirar':'Entregar'}</strong><span>${CAT[c.cat].n}</span></div>
       <div class="placa"><div><span class="rua">${esc(q.rua)}</span><span class="n">${esc(q.n)}</span>${p.end||p.bairro?`<span class="bairro">${esc(p.end||(q.rua===p.bairro?'Bairro, sem o número':p.bairro))}</span>`:''}${p.comp?`<span class="comp">${esc(p.comp)}</span>`:''}</div></div>
       <p style="margin-bottom:16px">${ehRet(k)?`Depois leva para <strong>${esc(nome(c.ent))}</strong>. `:`Retirado em ${esc(c.ret.txt)}. `}<strong>${c.val?reais(c.val):'Sem valor'}</strong></p>
       ${botaoPino}${conta}<h2>Ordem das paradas</h2><ol class="paradas">${lista}</ol>`
@@ -169,7 +176,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   /* ---------- formulário da corrida ---------- */
   function formulario(c,x={}){
     const S=dados(),novo=!c;let cat=c?.cat||x.cat||S.ultCat||'grupo',mexeuVal=!!(c?.val||x.val);
-    let semValor=!!c;const P={ret:c?.ret||null,ent:c?.ent||null},vez={ret:0,ent:0},busca={};
+    let semValor=!!c,pulou=false;const P={ret:c?.ret||null,ent:c?.ent||null},vez={ret:0,ent:0},busca={};
     const usadas=S.comercios.slice(0,8);
     const campo=(k,t,v)=>`<div class="campo"><span>${t}</span><div class="com-mic"><input id="d-${k}" value="${esc(v)}" placeholder="${k==='ret'?'Comércio, rua ou bairro':'Rua e número, ou bairro'}" autocomplete="off" enterkeyhint="done" aria-label="${t}">${Voz?`<button type="button" class="bt" data-mic="${k}" aria-label="Falar: ${t}">${ic('mic')}</button>`:''}</div>${k==='ret'&&usadas.length?`<div class="chips lojas">${usadas.map((l,i)=>`<button type="button" data-loja="${i}">${esc(l.nome)}</button>`).join('')}</div>`:''}<div id="d-${k}-st" class="achado" role="status"></div></div>`;
     abrirFolha(`<h2>${novo?'Nova corrida':'Corrida #'+c.n}</h2><form>
@@ -184,7 +191,9 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       ${c?'<button type="button" class="bt perigo" data-f="apaga">Desistir desta corrida</button>':''}</div></form>`);
     const val=$('#d-val'),dig=val.oninput;val.oninput=()=>{dig();mexeuVal=!!val.value;preco()};
     const status=k=>{const e=$(`#d-${k}-st`),p=P[k];if(!e)return;
-      e.innerHTML=busca[k]?'<span class="apoio">Procurando</span>':!p?'':!p.at?`<button type="button" class="link" data-mapa="${k}">Não achei. Mostrar onde fica</button>`:`<span class="${p.aprox||p.duvida?'aviso':'verde'}">${p.loja||p.end?esc(p.end||p.txt):p.prec==='bairro'?'Só o bairro, ponto aproximado':p.prec==='lugar'?`Achei no mapa${p.bairro?', '+esc(p.bairro):''}. Confira`:esc(p.duvida?`No mapa é ${p.duvida}`:p.prec==='numero'?`Casa localizada${p.bairro?', '+p.bairro:''}`:p.prec==='voce'?'Ponto marcado por você':`Achei a rua${p.bairro?', '+p.bairro:''}`)}</span><button type="button" class="link" data-mapa="${k}">Ver no mapa</button>`;
+      e.innerHTML=busca[k]?'<span class="apoio">Procurando</span>':!p?'':p.opcoes?listaLojas(p.opcoes,p.txt)+`<button type="button" class="link" data-mapa="${k}">Não é nenhum destes. Mostrar no mapa</button>`:!p.at?`<button type="button" class="link" data-mapa="${k}">Não achei. Mostrar onde fica</button>${noGoogle(p.txt)}`:`<span class="${p.aprox||p.duvida?'aviso':'verde'}">${p.loja||p.end?esc(p.end||p.txt):p.prec==='bairro'?'Só o bairro, ponto aproximado':p.prec==='lugar'?`Achei no mapa${p.bairro?', '+esc(p.bairro):''}. Confira`:esc(p.duvida?`No mapa é ${p.duvida}`:p.prec==='numero'?`Casa localizada${p.bairro?', '+p.bairro:''}`:p.prec==='voce'?'Ponto marcado por você':`Achei a rua${p.bairro?', '+p.bairro:''}`)}</span><button type="button" class="link" data-mapa="${k}">Ver no mapa</button>`;
+      e.classList.toggle('lista',!!p?.opcoes&&!busca[k]);
+      e.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{const o=p.opcoes[b.dataset.op];P[k]=guardaLoja(p.txt,o.end||o.nome,o.at,o.bairro);status(k);preco()});
       const b=e.querySelector('[data-mapa]');if(b)b.onclick=()=>noMapa(k)};
     /* só no grupo: cada bairro tem um valor, perguntado na primeira vez; a corrida paga o maior dos dois. iFood já traz o próprio valor */
     const resp={};let perguntas='';
@@ -230,6 +239,7 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
       const bt=folha.querySelector('.passos .faixa');bt.disabled=true;
       resolver('ret');resolver('ent');await Promise.all([busca.ret,busca.ent]);await 0;bt.disabled=false;if(!folha.open||!T())return;
       for(const k of['ret','ent'])if(!P[k])return;
+      const q=['ret','ent'].find(k=>P[k].opcoes&&!pulou);if(q){pulou=true;return aviso('Confirme qual é o comércio na lista, ou toque de novo para seguir sem o ponto no mapa.')}
       preco();const v=numero(val.value),fp=faltam(),fv=fp.filter(q=>!q.b||!(resp[q.b]>0));
       if((fv.length||!v)&&!semValor){semValor=true;aviso(fv.length?'Responda o que está em amarelo. É só na primeira vez de cada bairro.':'Falta o valor. Se não souber agora, toque de novo em Pôr na rota.');return(fv.length?$('#d-perguntas').querySelector(`[data-i="${fp.indexOf(fv[0])}"]`):val).focus()}
       for(const q of fp)if(q.b&&resp[q.b]>0)guardarPreco(S.precos,q.b,resp[q.b]);
@@ -306,13 +316,18 @@ export function criarDelivery({S:dados,$,ic,esc,salvar,aviso,espera,folha,abrirF
   /* ---------- comércios guardados ---------- */
   function lojas(){
     const S=dados();
-    abrirFolha(`<h2>Comércios guardados</h2><p>É onde você retira. Quando falar o nome, o app já sabe o endereço.</p>
-      <form><label class="campo"><span>Nome</span><input id="l-nome" autocomplete="off" placeholder="Pizzaria do Zé" enterkeyhint="next"></label>
+    abrirFolha(`<h2>Comércios guardados</h2><p>É onde você retira. Escreva o nome que o app procura o endereço para você confirmar.</p>
+      <form><div class="campo"><span>Nome</span><input id="l-nome" autocomplete="off" placeholder="Pizzaria do Zé" aria-label="Nome" enterkeyhint="search"><div id="l-op" class="achado lista"></div></div>
       <div class="campo"><span>Endereço</span><div class="com-mic"><input id="l-end" autocomplete="off" placeholder="Rua e número" aria-label="Endereço" enterkeyhint="done">${Voz?`<button type="button" class="bt" id="l-mic" aria-label="Falar o endereço">${ic('mic')}</button>`:''}</div></div>
       <button class="bt faixa">Guardar comércio</button></form>
       <div style="margin-top:14px">${[...S.comercios].sort((a,b)=>a.nome.localeCompare(b.nome)).map(c=>`<div class="loja"><button type="button" data-l="${esc(c.nome)}"><strong>${esc(c.nome)}</strong><small>${esc(c.end)}${c.bairro&&!c.end.includes(c.bairro)?', '+esc(c.bairro):''}</small></button><button type="button" class="redondo" data-x="${esc(c.nome)}" aria-label="Tirar ${esc(c.nome)}">${ic('x')}</button></div>`).join('')||''}</div>
       <div class="passos" style="margin-top:14px"><button type="button" class="bt" data-f="ok">Fechar</button></div>`);
     if(Voz)$('#l-mic').onclick=()=>ouvir('Onde fica?','Rua, número e bairro.',t=>$('#l-end').value=t);
+    const ln=$('#l-nome');ln.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ln.blur()}};
+    ln.onchange=async()=>{const t=ln.value.trim(),cx=$('#l-op');cx.innerHTML='';if(t.length<3||$('#l-end').value.trim())return;
+      const op=procurarLoja(await ruasDe(cfg().city).catch(()=>null),t,4);if($('#l-nome')?.value.trim()!==t)return;
+      cx.innerHTML=op.length?listaLojas(op,t):`<span class="apoio">Não achei pelo nome. Coloque o endereço.</span>${noGoogle(t)}`;
+      cx.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{const o=op[b.dataset.op];guardaLoja(t,o.end||o.nome,o.at,o.bairro);folha.close();aviso(`${t} guardado: ${o.end||o.nome}.`);lojas()})};
     folha.querySelector('[data-f=ok]').onclick=()=>{folha.close();tela()};
     folha.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const c=S.comercios.find(c=>c.nome===b.dataset.l);$('#l-nome').value=c.nome;$('#l-end').value=c.end;folha.scrollTop=0});
     folha.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{S.comercios=S.comercios.filter(c=>c.nome!==b.dataset.x);salvar();b.parentNode.remove()});

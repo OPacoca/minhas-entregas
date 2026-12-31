@@ -7,7 +7,7 @@ let gl,mapa,marcas=[],pronto=false,ultimo,falhou=false,eu=null;
 let modo='longe',chave=null,partida=null,rumo=0,mexeuEm=0,pos=null,avisa=()=>{};
 export const aoMudarModo=f=>avisa=f;
 export const modoAtual=()=>modo;
-function muda(m){if(m===modo)return;modo=m;avisa(m);desenha()}
+function muda(m){if(m===modo)return;modo=m;avisa(m);desenha();caixa().classList.toggle('perto',m==='perto')}
 const caixa=()=>document.getElementById('mapa');
 const no=(c,h='')=>{const e=document.createElement('div');e.className=c;e.innerHTML=h;return e};
 const lar='<svg class="ic"><use href="#i-casa"/></svg>';
@@ -59,6 +59,10 @@ function dados(d){const l=[];
   for(const t of d.trechos){if(d.foco&&(t.fase==='feito'||(t.fase==='depois'&&modo==='perto')))continue;
     l.push({type:'Feature',properties:{fase:t.fase,o:ORDEM[t.fase]},geometry:{type:'LineString',coordinates:d.foco&&t.fase==='agora'&&naLinha&&naLinha.pts===t.pts?resto(naLinha,sMostra):t.pts}})}
   return{type:'FeatureCollection',features:l}}
+/* placas dos radares, só na vista de perto */
+let placas=new Map();
+export function mostrarRadares(l){if(!pronto)return;const vai=new Set(l.map(r=>r.id+r.v));for(const[k,m]of placas)if(!vai.has(k)){m.remove();placas.delete(k)}
+  for(const r of l)if(!placas.has(r.id+r.v))placas.set(r.id+r.v,new gl.Marker({element:no('radar-pin'+(r.aprox?' talvez':''),String(r.v||'?')),anchor:'center'}).setLngLat(r.at).addTo(mapa))}
 function desenha(){if(pronto&&ultimo)mapa.getSource('rota')?.setData(dados(ultimo))}
 /* os créditos do mapa ficam só no botão (i) */
 const fechaCredito=()=>{const a=caixa().querySelector('.maplibregl-ctrl-attrib');a?.classList.remove('maplibregl-compact-show');a?.removeAttribute('open')};

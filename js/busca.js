@@ -2,7 +2,7 @@
 import*as R from'./rotas.js';
 import{partes,separaComplemento}from'./contas.js';
 import{mapaDeEscolha}from'./mapa.js';
-import{localizar,sugestoes}from'./lugares.js';
+import{localizar,sugestoes,lojasPorNome}from'./lugares.js';
 import{parecido}from'./ruas.js';
 const ic=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -27,7 +27,7 @@ export function escolherLugar(o){return new Promise(fim=>{
 
   function procurar(){
     fecharMapa();
-    d.innerHTML=`${topo(o.titulo)}<label class="lupa">${ic('lupa')}<input id="b-txt" type="text" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="Rua e número, ou CEP" value="${esc(digitado)}" aria-label="Rua e número, ou CEP"></label>
+    d.innerHTML=`${topo(o.titulo)}<label class="lupa">${ic('lupa')}<input id="b-txt" type="text" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="Rua e número, comércio ou CEP" value="${esc(digitado)}" aria-label="Rua e número, comércio ou CEP"></label>
       <div class="achados" id="b-lista"></div>`;
     d.querySelector('[data-b=volta]').onclick=()=>d.close();
     const i=d.querySelector('#b-txt');
@@ -38,7 +38,7 @@ export function escolherLugar(o){return new Promise(fim=>{
   }
   function listar(l,recado=''){
     const cx=d.querySelector('#b-lista');if(!cx)return;
-    cx.innerHTML=`${recado?`<p class="apoio" role="status">${recado}</p>`:''}${l.map((x,k)=>`<button data-k="${k}">${ic('pino')}<span><strong>${esc(x.rua||x.cidade)}${x.n?', '+esc(x.n):''}</strong><small>${esc(linha2(x))}${x.cep?` (${esc(x.cep)})`:''}</small>${x.n&&x.prec==='numero'?'<small class="verde">Casa localizada</small>':''}</span></button>`).join('')}
+    cx.innerHTML=`${recado?`<p class="apoio" role="status">${recado}</p>`:''}${l.map((x,k)=>`<button data-k="${k}">${ic('pino')}<span><strong>${x.loja?esc(x.loja):esc(x.rua||x.cidade)+(x.n?', '+esc(x.n):'')}</strong><small>${x.loja?esc([x.rua,x.n].filter(Boolean).join(', '))+(x.bairro?', '+esc(x.bairro):''):esc(linha2(x))}${x.cep?` (${esc(x.cep)})`:''}</small>${x.n&&x.prec==='numero'&&!x.loja?'<small class="verde">Casa localizada</small>':''}</span></button>`).join('')}
       <button data-k="aqui">${ic('mira')}<span><strong>Usar o lugar onde estou agora</strong><small>Bom para casa em estrada ou sem número</small></span></button>
       ${o.livre&&digitado.trim()?`<button data-k="livre">${ic('teclado')}<span><strong>Usar como digitei</strong><small>${esc(digitado.trim())}</small></span></button>`:''}`;
     cx.querySelectorAll('button').forEach(b=>b.onclick=async()=>{
@@ -46,6 +46,7 @@ export function escolherLugar(o){return new Promise(fim=>{
       const k=b.dataset.k;
       if(k==='livre'){const q=separaComplemento(digitado);saida={texto:q.texto,comp:q.comp,at:null,fixo:false,...o.entrega?.padrao()};return d.close()}
       if(k==='aqui'){b.querySelector('small').textContent='Procurando sua posição';const at=await o.gps();if(!d.open)return;if(!at)return listar(l,'Não consegui a localização. Libere ela para este site nas permissões do Chrome.');return conferir({rua:digitado.trim()&&!cepDe(digitado)?digitado.trim():'',n:'',aqui:true,at})}
+      if(l[+k].loja&&o.entrega&&!comp)comp=l[+k].loja;
       conferir(l[+k]);
     });
   }
@@ -60,13 +61,14 @@ export function escolherLugar(o){return new Promise(fim=>{
     }
     const p=partes(t);
     if(!perto)perto=await o.centro().catch(()=>null);
-    const [r,m,c]=await Promise.all([
+    const [lj,r,m,c]=await Promise.all([
+      lojasPorNome(t,o.cidade).catch(()=>[]),
       sugestoes(t,o.cidade).catch(()=>[]),
       o.temChave?R.sugerir(t,perto).catch(e=>e):[],
       uf&&liso(p.rua).length>=3?correio(`${encodeURIComponent(uf)}/${encodeURIComponent(cid)}/${encodeURIComponent(liso(p.rua))}`).catch(()=>[]):[]
     ]);
     if(meu!==vez)return;
-    const l=[],poe=x=>{if(!l.some(y=>(y.cidade||'').toLowerCase()===(x.cidade||'').toLowerCase()&&parecido(y.rua||'',x.rua||'')>=.93&&(liso(y.bairro||'')===liso(x.bairro||'')||y.lista||!x.bairro)))l.push({...x,n:x.n||p.n})};
+    const l=[...lj],poe=x=>{if(!l.some(y=>!y.loja&&(y.cidade||'').toLowerCase()===(x.cidade||'').toLowerCase()&&parecido(y.rua||'',x.rua||'')>=.93&&(liso(y.bairro||'')===liso(x.bairro||'')||y.lista||!x.bairro)))l.push({...x,n:x.n||p.n})};
     /* nome e CEP dos Correios com o ponto da lista de ruas */
     const usada=new Set();
     for(const x of c.slice(0,6)){const k=r.map(y=>({y,s:parecido(x.rua,y.rua)})).filter(z=>z.s>=.86&&!usada.has(z.y)).sort((a,b)=>b.s-a.s)[0];if(k){usada.add(k.y);l.push({...x,n:p.n,at:k.y.at,exato:k.y.exato,prec:k.y.prec,rua2:k.y.rua,lista:true})}}

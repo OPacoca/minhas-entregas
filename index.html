@@ -15,7 +15,7 @@
 
 <main>
   <div id="pg-pacotes" class="pg"></div>
-  <div id="pg-rota" class="pg semrota"><div id="mapa"><button class="ampliar" data-act="ampliar" aria-label="Ampliar o mapa" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-ampliar"/></svg></button><div id="curva" hidden></div><button id="modo-mapa" data-act="modo-mapa" hidden><svg class="ic" aria-hidden="true"><use href="#i-mira"/></svg><span>Seguir</span></button></div><div class="painel" id="painel"></div></div>
+  <div id="pg-rota" class="pg semrota"><div id="mapa"><button class="ampliar" data-act="ampliar" aria-label="Ampliar o mapa" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-ampliar"/></svg></button><div id="curva" hidden></div><button class="veloc" data-act="marcar-radar" aria-label="Velocidade. Toque para marcar um radar"><b>–</b><small>km/h</small></button><button id="modo-mapa" data-act="modo-mapa" hidden><svg class="ic" aria-hidden="true"><use href="#i-mira"/></svg><span>Seguir</span></button></div><div class="painel" id="painel"></div></div>
   <div id="pg-delivery" class="pg semrota"><div class="painel" id="dl-txt"></div></div>
   <div id="pg-ganhos" class="pg"></div>
   <div id="pg-separar" class="pg"><div class="cab"><button class="redondo" data-act="volta-rota" aria-label="Voltar para a rota"><svg class="ic" aria-hidden="true"><use href="#i-voltar"/></svg></button><h2>Números da bag</h2></div><div id="separar-txt"></div></div>
@@ -59,6 +59,11 @@
       <div class="campo"><span>Minha casa</span><button type="button" class="lugar" id="c-home" data-act="lugar" data-k="home"></button></div>
       <div class="campo"><span>Depósito</span><button type="button" class="lugar" id="c-depot" data-act="lugar" data-k="depot"></button></div>
     </section>
+    <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-alerta"/></svg>Radar e velocidade</h2>
+      <label class="liga"><span>Avisar radar<small>Com a borda piscando quando você passa do limite.</small></span><input type="checkbox" id="c-radar"></label>
+      <label class="liga"><span>Voz e som no aviso</span><input type="checkbox" id="c-som"></label>
+      <p class="apoio">Radares: Prefeitura de Amparo, DER-SP e OpenStreetMap. Pode faltar algum. Para marcar um novo, toque na velocidade quando estiver ao lado dele.</p>
+    </section>
     <section class="grupo"><h2><svg class="ic" aria-hidden="true"><use href="#i-agenda"/></svg>Dias de pagamento</h2>
       <label class="campo"><span>O primeiro período vai do dia 1 até o dia</span><input id="c-cut" inputmode="numeric" enterkeyhint="done"></label>
       <div class="dupla">
@@ -100,6 +105,8 @@
 <dialog id="busca" class="cheia"></dialog>
 <button id="fecha-teclado" class="bt azul">Pronto</button>
 <div id="espera" role="status"><i></i><span id="espera-txt"></span></div>
+<button id="radar" data-act="radar" hidden></button>
+<div id="borda" aria-hidden="true"></div>
 <div id="toast" role="status"></div>
 <script type="module" src="js/app.js"></script>
 </body>
