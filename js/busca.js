@@ -9,7 +9,7 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const liso=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^(rua|avenida|av|r|travessa|estrada|rodovia|praca|alameda)\.?\s+/,'').trim();
 export const cepDe=t=>{const m=t.trim().match(/^(?:cep\s*)?(\d{2})\.?(\d{3})[-\s.]*(\d{3})$/i);return m?m[1]+m[2]+m[3]:null};
 const guarda={};
-async function correio(caminho){
+export async function correio(caminho){
   if(guarda[caminho])return guarda[caminho];
   const r=await fetch('https://viacep.com.br/ws/'+caminho+'/json/');if(!r.ok)return[];
   const d=await r.json();if(d.erro)return[];
