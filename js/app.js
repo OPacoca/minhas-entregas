@@ -8,6 +8,7 @@ import{juntaDias,somaDias,rendimento,medida,segDe}from'./financas.js';
 import{escolherLugar,cepDe}from'./busca.js';
 import{localizar,lerLink,enderecoPerto}from'./lugares.js';
 import{ruasDe,parecido}from'./ruas.js';
+import{criarPC,ehPC}from'./pc.js';
 import{criarDelivery}from'./delivery.js';
 import{cor,temNome,empresaDita,conhecidas,appDe,pacoteDoLink,linkDoApp}from'./empresas.js';
 
@@ -54,7 +55,8 @@ folha.onclick=e=>{if(e.target===folha)folha.close()};
 function perguntar(titulo,texto,sim,perigo,nao='Voltar'){return new Promise(res=>{
   abrirFolha(`<h2>${titulo}</h2><p>${texto}</p><div class="passos"><button class="bt ${perigo?'perigo':'faixa'}" value="s">${sim}</button><button class="bt" value="n">${nao}</button></div>`);
   let r=false;folha.querySelectorAll('button').forEach(b=>b.onclick=()=>{r=b.value==='s';folha.close()});
-  folha.addEventListener('close',()=>res(r),{once:true})})}
+  /* o aviso de fechamento da folha anterior pode chegar com esta já aberta: ignora */
+  const fim=()=>{if(folha.open)return;folha.removeEventListener('close',fim);res(r)};folha.addEventListener('close',fim)})}
 /* valor em reais: digita só os números, a vírgula entra sozinha */
 function mascara(raiz){raiz.querySelectorAll('[data-reais]').forEach(e=>{e.placeholder='0,00';e.oninput=()=>{const d=e.value.replace(/\D/g,'').slice(0,7);e.value=d?virgula(d/100):''}})}
 
@@ -63,6 +65,8 @@ let pagina='';
 /* o botão voltar do celular leva para Pacotes, em vez de sair do app */
 addEventListener('popstate',e=>ir(e.state?.pg||'pacotes',true));
 function ir(p,voltou){
+  /* no computador as duas telas ficam juntas, sem histórico nem edição */
+  if(ehPC){pagina=p==='dia'?'dia':'ganhos';telaGanhos();if(p==='dia'){pc.abaDia();telaDia()}return}
   if(pagina==='ajustes'&&p!=='ajustes')lerAjustes();
   if(!voltou&&p!==pagina){const f=history.state?.f||0;
     if(p==='pacotes'){if(f)return history.go(-f)}
@@ -567,7 +571,7 @@ function folhaFaltou(data){
 function faltou(data,tipo){diaAberto=data;if(tipo!=='pacote')return D.esquecida(data,tipo);if(S.run?.saiu&&S.run.data===data){ir('rota');return folhaPacoteRota()}folhaPacoteDia(data)}
 
 /* ---------- ganhos ---------- */
-let mostraDias=30,perGanho='hoje';
+let mostraDias=30,perGanho=ehPC?'mes':'hoje';
 function telaGanhos(){
   const hoje=iso(),dias=todosOsDias();
   const lotes={};
@@ -578,13 +582,13 @@ function telaGanhos(){
   const quando=p=>{const n=Math.round((dia(p.paga)-dia(hoje))/864e5);return n===0?'cai hoje':n===1?'cai amanhã':n>1?`em ${n} dias`:n===-1?'era ontem':`há ${-n} dias`};
   const receber=p=>p.v&&p.paga<=hoje;
   const tudo=todosJuntos(),mes=hoje.slice(0,7),d6=new Date();d6.setDate(d6.getDate()-6);const sem0=iso(d6);
-  const noPer={hoje:x=>x.date===hoje,semana:x=>x.date>=sem0,mes:x=>x.date.startsWith(mes)}[perGanho],per=somaDias(tudo.filter(noPer));
+  const noPer={hoje:x=>x.date===hoje,semana:x=>x.date>=sem0,mes:x=>x.date.startsWith(mes),tudo:()=>true}[perGanho],per=somaDias(tudo.filter(noPer));
   const comRota=dias.filter(d=>d.date.startsWith(mes)&&d.rotas?.length),kmV=v=>soma(comRota,d=>soma(d.rotas.filter(r=>r.veh===v),r=>r.km)),usa=kmV('moto')>=kmV('carro')?'moto':'carro',outro=usa==='moto'?'carro':'moto';
   const dM=comRota.length?soma(comRota,d=>gasto(d,outro).rota-gasto(d).rota):0;
   const seMes=perGanho==='mes'&&Math.abs(dM)>=.01?`<p class="compara">Se tivesse entregado os pacotes sempre de ${outro}, sobrariam <strong class="${dM>0?'vermelho':'verde'}">${reais(Math.abs(dM))} a ${dM>0?'menos':'mais'}</strong> neste mês.</p>`:'';
   const sem=[...Array(7)].map((_,k)=>{const x=new Date();x.setDate(x.getDate()-6+k);const s=iso(x),d=tudo.find(q=>q.date===s);return{s,p:d?.gP||0,g:d?.gG||0,i:d?.gI||0,v:d?.ganho||0,l:x.toLocaleDateString('pt-BR',{weekday:'short'}).slice(0,3)}}),max=Math.max(...sem.map(d=>d.v),1);
   $('#pg-ganhos').innerHTML=`<div class="topo"><h1>Ganhos</h1></div>
-  <div class="troca tres" role="group" aria-label="Período">${[['hoje','Hoje'],['semana','7 dias'],['mes','Este mês']].map(([k,t])=>`<button data-act="per-ganho" data-v="${k}" aria-pressed="${perGanho===k}">${t}</button>`).join('')}</div>
+  <div class="troca tres" role="group" aria-label="Período">${[['hoje','Hoje'],['semana','7 dias'],['mes','Este mês'],...(ehPC?[['tudo','Tudo']]:[])].map(([k,t])=>`<button data-act="per-ganho" data-v="${k}" aria-pressed="${perGanho===k}">${t}</button>`).join('')}</div>
   ${per.n||per.km>.2?`${contaTotal(per)}${quadro(per)}${rende(per)}${seMes}${perGanho==='hoje'?`<button class="bt azul" data-act="dia" data-d="${hoje}" style="margin-bottom:22px">Ver o dia detalhado</button>`:''}`:`<p class="apoio" style="margin:6px 0 24px">${perGanho==='hoje'?'Nada feito hoje ainda. Quando você entregar um pacote ou fizer uma corrida, aparece aqui.':'Nada guardado neste período.'}</p>`}
   ${tudo.length?`<div class="sec"><h2>Dia a dia</h2></div>
   <div class="semana">${sem.map(d=>`<button data-act="dia" data-d="${d.s}" ${d.v?'':'disabled'}>${d.v?`<b>${Math.round(d.v)}</b>`:''}${d.v?['i','g','p'].map(k=>d[k]?`<i class="${k}" style="height:${d[k]/max*66}%"></i>`:'').join(''):'<i class="zero"></i>'}${d.s===hoje?'hoje':d.l}</button>`).join('')}</div>
@@ -728,9 +732,17 @@ const FAZ={
   encerrar,
   recebi(b){S.pagos[b.dataset.p]=iso();salvar();desenhar();aviso('Pagamento marcado como recebido.')},
   desfaz(b){delete S.pagos[b.dataset.p];salvar();desenhar()},
-  async backup(){try{await navigator.clipboard.writeText(JSON.stringify({...S,cfg:{...S.cfg,key:''}}));aviso('Dados copiados. Cole numa conversa sua do WhatsApp para guardar.')}catch{aviso('O celular não deixou copiar.')}},
-  restaurar(){abrirFolha('<h2>Restaurar dados</h2><p>Cole a cópia que você guardou. Ela substitui o que está neste celular.</p><form><label class="campo"><span>Cópia</span><input id="r-txt" autocomplete="off"></label><button class="bt faixa">Restaurar dados</button></form>');
-    folha.querySelector('form').onsubmit=e=>{e.preventDefault();try{const d=JSON.parse($('#r-txt').value);if(!Array.isArray(d.items)||!Array.isArray(d.days))throw 0;const k=S.cfg.key;S=carregar(d);S.cfg.key=k;salvar();folha.close();aviso('Dados restaurados.');ir('ganhos')}catch{aviso('Essa cópia não está completa. Copie de novo e cole inteira.')}}},
+  async backup(){salvar();const txt=JSON.stringify({feita:Date.now(),...S,cfg:{...S.cfg,key:''}}),nome=`minhas-entregas-${iso()}.txt`,arq=new File([txt],nome,{type:'text/plain'});
+    if(navigator.canShare?.({files:[arq]})&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({files:[arq]})}catch(e){if(e.name==='AbortError')return}
+    const u=URL.createObjectURL(arq),l=document.createElement('a');l.href=u;l.download=nome;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2e4);aviso('Arquivo salvo em Downloads.')},
+  restaurar(){abrirFolha('<h2>Abrir uma cópia</h2><p>Escolha o arquivo que você mandou do outro aparelho. Ele começa com “minhas-entregas”.</p><form><label class="campo"><span>Arquivo</span><input type="file" id="r-arq" accept=".txt,.json,text/plain,application/json"></label><label class="campo"><span>Ou cole a cópia em texto</span><input id="r-txt" autocomplete="off"></label><button class="bt faixa">Abrir cópia</button></form>');
+    folha.querySelector('form').onsubmit=async e=>{e.preventDefault();let d;
+      try{const f=$('#r-arq').files[0];d=JSON.parse(f?await f.text():$('#r-txt').value);if(!Array.isArray(d.items)||!Array.isArray(d.days))throw 0}catch{return aviso('Essa cópia não está completa. Escolha o arquivo certo ou mande de novo.')}
+      folha.close();
+      if((S.days.length||S.turnos.length||S.items.length)&&!await perguntar('Trocar os dados deste aparelho?','O que está aqui agora some e entra o que está na cópia.','Trocar pelos da cópia',true))return;
+      if((d.run?.saiu||d.turno)&&!await perguntar('Tem uma rota aberta nessa cópia','Quer continuar ela neste aparelho? Se for só para olhar, ela fica no outro e aqui aparece o que já foi encerrado.','Só olhar aqui',false,'Continuar a rota aqui'));
+      else if(d.run?.saiu||d.turno){d.run=null;d.turno=null}
+      const k=S.cfg.key;G.parar();S=carregar(d);S.cfg.key=k;salvar();if(gravando())ligarGravador();aviso('Cópia aberta.');ir('ganhos')}},
   sair(){localStorage.removeItem(SESSAO);trancar()}
 };
 document.addEventListener('click',e=>{const p=e.target.closest('[data-pg]');if(p)return ir(p.dataset.pg);const b=e.target.closest('[data-act]');if(b)FAZ[b.dataset.act]?.(b)});
@@ -848,14 +860,24 @@ let gravou=0;
 function aoVivo(){const r=S.run,g=r?.gps;if(!g)return'';
   if(!g.ult)return'<i></i><span>Esperando o sinal do GPS</span>';
   return`<i class="on"></i><span><strong>${quilometros(g.km)} rodados</strong> em ${tempo((Date.now()-r.inicio)/1000)}${g.est>.1?`, sendo ${quilometros(g.est)} completados pelo mapa`:''}</span>`}
-function ligarGravador(){if(!gravando())return;R.usarChave(S.cfg.key);
+function ligarGravador(){if(ehPC||!gravando())return;R.usarChave(S.cfg.key);
   G.gravar(gravando,at=>{const e=$('#ao-vivo');if(e)e.innerHTML=aoVivo();D.vivo();if(Date.now()-gravou>10000){gravou=Date.now();salvar()}},andou);acesa()}
 document.addEventListener('visibilitychange',()=>{if(!gravando())return;if(document.hidden)salvar();else{ligarGravador();G.agora().then(()=>{salvar();if((pagina==='rota'||pagina==='delivery')&&!document.querySelector('dialog[open]'))desenhar()})}});
 addEventListener('pagehide',()=>{if(gravando())salvar()});
 
-mascara(document);trancar();preencher();history.replaceState(null,'');ir('pacotes');if(S.run?.saiu||S.turno){ir(S.run?.saiu?'rota':'delivery');ligarGravador();G.agora()}
+let pc=null;
+if(ehPC){
+  pc=criarPC({$,ic,esc,dias:todosJuntos,cor:n=>temNome(n)?cor(n,S.cfg.valores):'#56657a',abrir:async f=>{
+    let d;try{d=JSON.parse(await f.text());if(!Array.isArray(d.items)||!Array.isArray(d.days))throw 0}catch{return aviso('Esse arquivo não é uma cópia do app. O nome dele começa com “minhas-entregas”.')}
+    S=carregar(d);pc.marcaCopia(d.feita);salvar();aviso('Dados abertos.');iniciaPC()}});
+  pc.aoVerDia(d=>{diaAberto=d;sim={};ir('dia')});
+  document.querySelector('[data-aba=dia]').addEventListener('click',()=>{const l=todosJuntos();if(l.length){diaAberto=l.some(x=>x.date===diaAberto)?diaAberto:l[0].date;ir('dia')}});
+}
+function iniciaPC(){if(pc.mostra()){telaGanhos();if(pc.qual()==='dia'){diaAberto=todosJuntos()[0].date;ir('dia')}}}
+if(ehPC){history.replaceState(null,'');iniciaPC()}else{
+mascara(document);trancar();preencher();history.replaceState(null,'');ir('pacotes');if(S.run?.saiu||S.turno){ir(S.run?.saiu?'rota':'delivery');ligarGravador();G.agora()}}
 /* texto que veio de fora: Compartilhar do WhatsApp ou outro app abrindo ?corrida= */
-{const q=new URLSearchParams(location.search),t=q.get('corrida')||q.get('texto');if(t){history.replaceState(history.state,'',location.pathname);
+{const q=new URLSearchParams(location.search),t=q.get('corrida')||q.get('texto');if(t&&!ehPC){history.replaceState(history.state,'',location.pathname);
   const abre=()=>D.mensagem(t);$('#login').classList.contains('on')?new MutationObserver((_,o)=>{if(!$('#login').classList.contains('on')){o.disconnect();abre()}}).observe($('#login'),{attributes:true}):abre()}}
 navigator.storage?.persist?.();
 setTimeout(()=>ruasDe(S.cfg.city),1500); /* deixa a lista de ruas pronta */

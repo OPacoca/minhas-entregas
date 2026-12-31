@@ -426,3 +426,42 @@ body:has(.pg.on .veloc.solto) #radar{top:calc(108px + env(safe-area-inset-top,0p
 .link.aqui{display:flex;align-items:center;gap:7px;padding:9px 0 3px;min-height:40px;font-size:15px}.link.aqui .ic{width:18px;height:18px;margin-top:-3px}
 button.par{width:100%}button.par:disabled{color:inherit}
 .campo .grande{height:66px;font-size:32px;font-weight:800}
+
+.campo input[type=file]{height:auto;padding:12px 14px;font-size:15px}
+
+/* ---------- computador: só ver e analisar ---------- */
+#pc-topo,#pc-lista,#pc-vazio{display:none}
+body.pc{overflow:hidden}
+.pc .barra,.pc #login,.pc #fecha-teclado,.pc #pg-dia .cab,.pc #radar{display:none!important}
+.pc main{display:grid;grid-template:76px minmax(0,1fr)/440px minmax(0,1fr);height:100vh}
+.pc #pc-topo{display:flex;grid-column:1/-1;align-items:center;gap:16px;padding:0 24px;background:var(--placa);color:#fff}
+#pc-topo img{width:46px;height:46px;border-radius:11px}#pc-topo h1{font-size:23px}#pc-topo p{font-size:14px;color:#d3e0ff}
+#pc-topo nav{display:flex;gap:4px;margin-left:auto}
+#pc-topo nav button{border:0;background:none;color:#fff;font-weight:700;padding:12px 16px 9px;border-radius:10px;font-size:16px}#pc-topo nav button:hover{background:#ffffff1c}#pc-topo nav button[aria-pressed=true]{background:#fff;color:var(--placa)}
+#pc-topo .bt{width:auto;min-height:46px;cursor:pointer;font-size:16px;margin-left:12px}#pc-topo input{position:absolute;width:1px;height:1px;opacity:0}#pc-topo .bt:focus-within{outline:3px solid #fff;outline-offset:2px}
+.pc .pg{display:none;max-width:none;margin:0}
+.pc #pg-ganhos{display:block;grid-column:1;padding:22px 22px 40px;overflow:auto;border-right:1px solid var(--linha)}
+.pc[data-aba=dia] #pg-dia{display:block;grid-column:2;grid-row:2;padding:0;overflow:auto}
+.pc #pg-dia #mapa{height:44vh}.pc #pg-dia #mapa.grande{height:76vh}
+.pc #dia-txt{max-width:860px;padding:24px 28px 50px}
+.pc #pc-lista{grid-column:2;grid-row:2;overflow:auto;padding:22px 28px 50px}.pc:not([data-aba=dia]):not(.pc-sem) #pc-lista{display:block}
+.pc.pc-sem .pg,.pc.pc-sem #pc-topo nav{display:none!important}.pc.pc-sem #pc-topo .bt{margin-left:auto}
+.pc.pc-sem #pc-vazio{display:block;grid-column:1/-1;margin:9vh auto 0;max-width:640px;padding:34px 40px;border:3px dashed #9fb0c6;border-radius:18px;font-size:19px;line-height:1.5;height:max-content}
+#pc-vazio h2{font-size:28px;margin-bottom:14px}#pc-vazio li{margin-bottom:12px}
+body.soltando::after{content:"Solte o arquivo aqui";position:fixed;inset:14px;z-index:90;display:grid;place-items:center;border:5px dashed var(--placa);border-radius:20px;background:#e8edf3e6;font-size:34px;font-weight:800;color:var(--placa)}
+/* nada de editar no computador */
+.pc :is([data-act^=faltou],[data-act^=apagar],[data-act=recebi],[data-act=desfaz]),.pc #pg-dia .recado{display:none!important}
+.pc :is([data-act=editar-parada],[data-act=valor-corrida]){pointer-events:none}
+.pc-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.pc-cab h2{font-size:26px}.pc-cab .bt{width:auto;min-height:44px;font-size:15px}
+.pc-filtros{display:flex;flex-wrap:wrap;gap:4px 28px}
+#pc-lista .lupa{position:relative;top:0;padding:4px 0 14px;max-width:560px}#pc-lista .lupa .ic{left:14px}#pc-lista .lupa input{height:50px}
+.pc-soma{margin-bottom:12px;font-size:18px}
+#pc-lista table{width:100%;border-collapse:collapse;background:var(--papel);border-radius:12px;overflow:hidden;font-size:15px}
+#pc-lista th{text-align:left;background:#dfe6ee;padding:0;font-weight:700;white-space:nowrap}.pc-bairros th{padding:11px 12px 8px!important}
+#pc-lista th button{border:0;background:none;font-weight:700;padding:12px 12px 9px;width:100%;text-align:inherit}
+#pc-lista td{padding:10px 12px 7px;border-top:1px solid #e6ebf1;vertical-align:top}#pc-lista td:first-child{white-space:nowrap}
+#pc-lista tr[data-d]{cursor:pointer}#pc-lista tr[data-d]:hover td{background:#f3f7fc}
+#pc-lista th.num,#pc-lista td.num{display:table-cell;text-align:right;white-space:nowrap;background-color:inherit;color:inherit;font-weight:600;font-size:15px;height:auto;line-height:inherit;border-radius:0}#pc-lista th.num{background:#dfe6ee}
+#pc-lista .aviso{color:#8a5300}
+.trilha{width:34%;vertical-align:middle!important}.trilha i{display:block;height:12px;border-radius:3px;background:var(--placa)}
+.pc .troca.tres{grid-template-columns:repeat(4,1fr)}
